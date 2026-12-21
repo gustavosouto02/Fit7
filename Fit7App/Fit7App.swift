@@ -1,3 +1,4 @@
+import DesignSystem
 import SwiftUI
 
 @main
@@ -7,6 +8,7 @@ struct Fit7App: App {
     var body: some Scene {
         WindowGroup {
             RootView(container: container)
+                .limiteDeTextoFit7()
         }
     }
 }

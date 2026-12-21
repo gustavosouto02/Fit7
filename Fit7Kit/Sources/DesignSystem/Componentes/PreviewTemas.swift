@@ -1,7 +1,7 @@
 #if DEBUG
 import SwiftUI
 
-/// Mostra o conteúdo no tema escuro (o único do app), normal e com Dynamic Type grande.
+/// Mostra o conteúdo no tema escuro (o único do app), no tamanho normal e no maior que o app aceita.
 /// Use em todo `#Preview` de componente e de tela.
 public struct PreviewTemas<Conteudo: View>: View {
     private let conteudo: () -> Conteudo
@@ -14,7 +14,7 @@ public struct PreviewTemas<Conteudo: View>: View {
         ScrollView {
             VStack(spacing: 0) {
                 variante("Normal", tamanho: .large)
-                variante("Dynamic Type grande", tamanho: .accessibility3)
+                variante("Texto no máximo do app (xxxLarge)", tamanho: .fit7Maximo)
             }
         }
         .background(Color.black)

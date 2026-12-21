@@ -22,6 +22,7 @@ public struct SegmentedPills<Valor: Hashable>: View {
                         .font(Font.fit7.subheadline.weight(ativo ? .semibold : .regular))
                         .foregroundStyle(ativo ? Color.fit7.textOnInverse : Color.fit7.textPrimary)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                         .frame(maxWidth: .infinity, minHeight: 32)
                         .background {
                             if ativo {

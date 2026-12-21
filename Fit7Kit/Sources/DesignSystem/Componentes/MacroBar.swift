@@ -71,7 +71,7 @@ public struct MacroBar: View {
             Text(item.macro.letra)
                 .font(Font.fit7.caption.weight(.bold))
                 .foregroundStyle(item.macro.cor)
-                .frame(width: 14)
+                .fixedSize()
 
             GeometryReader { geo in
                 let largura = geo.size.width
@@ -101,6 +101,8 @@ public struct MacroBar: View {
             }
             .font(Font.fit7.kpiSmall)
             .monospacedDigit()
+            .lineLimit(1)
+            .fixedSize()
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(item.macro.nome)

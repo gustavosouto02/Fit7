@@ -89,7 +89,7 @@ As fórmulas completas estão na skill `fit7-domain-rules`.
 1. Leia a skill da área antes de escrever código.
 2. Mudança de regra de produto ou de arquitetura: pare e pergunte.
 3. Regra de produto nova ou alterada: escreva o teste junto, com os números do design.
-4. Toda tela nova: preview com dados falsos, normal e com Dynamic Type grande.
+4. Toda tela nova: preview com dados falsos (`PreviewTemas`: tamanho normal e o máximo do app). O Dynamic Type vai até `xxxLarge` (`.limiteDeTextoFit7()` na raiz); tamanhos de acessibilidade não passam disso.
 5. Commits em Conventional Commits, em português: `feat(diario): repetir refeição de ontem`.
 
 ## Política de testes
@@ -105,7 +105,7 @@ Poucos testes, todos com valor. Antes de escrever um, responda: **que bug real e
 
 **Não teste:**
 - Init, getter, soma, `switch` que só devolve um valor, código que repete a implementação.
-- UI: nada de XCUITest nem snapshot de componente. Tela se valida no preview (normal e Dynamic Type grande).
+- UI: nada de XCUITest nem snapshot de componente. Tela se valida no preview (tamanho normal e o máximo do app).
 - ViewModel que só repassa estado, comportamento do SwiftUI/SwiftData/Foundation.
 
 Prefira um teste com o caso real a vários casos sintéticos. Teste que ninguém consegue explicar o motivo é apagado.

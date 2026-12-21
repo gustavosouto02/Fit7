@@ -80,7 +80,7 @@ O app é **sempre escuro** (`UIUserInterfaceStyle = Dark`). O `tokens.json` aind
 - `accessibilityLabel` em frase para KPIs ("Média da semana: 1.837 quilocalorias por dia, dentro da meta").
 - Gráficos com `AXChartDescriptorRepresentable`.
 - Dynamic Type até AX3: cards empilham com `ViewThatFits`.
-- Preview normal e com `.dynamicTypeSize(.accessibility3)` (use `PreviewTemas`).
+- Dynamic Type vai até `xxxLarge` (`DynamicTypeSize.fit7Maximo`, aplicado na raiz com `.limiteDeTextoFit7()`). Preview com `PreviewTemas` (normal e no máximo).
 
 ## Voz do texto
 
@@ -90,6 +90,6 @@ Curta, numérica, sem julgamento, sem exclamação, sem emoji. "Restam 740", nã
 
 - [ ] Só tokens e componentes do `DesignSystem`
 - [ ] Nenhum elemento sobrando (passou no teste do "se eu tirar")
-- [ ] Previews: normal, AX3, estado vazio, carregando, erro
+- [ ] Previews: normal, texto no máximo (xxxLarge), estado vazio, carregando, erro
 - [ ] VoiceOver lê cada número com contexto
 - [ ] Alvos ≥ 44 pt
