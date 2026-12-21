@@ -15,7 +15,7 @@ struct TacoAlimentoRepositoryTests {
 
     @Test func buscaPorPartesDoNome() async throws {
         let resultado = try await taco.buscar("frango peito grel", limite: 5)
-        #expect(resultado.map(\.id).contains(410))
+        #expect(resultado.map(\.id).contains("taco:410"))
     }
 
     @Test func frangoVemPrimeiroQuandoComecaPelaPalavra() async throws {

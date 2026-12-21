@@ -41,6 +41,10 @@ let package = Package(
         .target(name: "FeatureAjustes", dependencies: featureDependencies, swiftSettings: swiftSettings),
 
         .testTarget(name: "DomainTests", dependencies: ["Domain"]),
-        .testTarget(name: "DataTests", dependencies: ["Data", "Domain"]),
+        .testTarget(
+            name: "DataTests",
+            dependencies: ["Data", "Domain", "Infrastructure"],
+            resources: [.copy("Fixtures")]
+        ),
     ]
 )

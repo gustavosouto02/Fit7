@@ -21,6 +21,13 @@ public protocol AlimentoRepository: Sendable {
     func alimento(id: Alimento.ID) async throws -> Alimento?
 }
 
+/// Produtos industrializados (Open Food Facts). Precisa de rede; sem conexão, lança erro.
+public protocol ProdutoRepository: Sendable {
+    func buscar(_ termo: String, limite: Int) async throws -> [Alimento]
+    /// `nil` quando o código não existe na base.
+    func produto(codigoDeBarras: String) async throws -> Alimento?
+}
+
 /// Gasto calórico do aparelho. Implementado no `Data` sobre o HealthKit da `Infrastructure`.
 public protocol GastoEnergeticoProvider: Sendable {
     /// Basal e ativo de cada dia no intervalo, em kcal.

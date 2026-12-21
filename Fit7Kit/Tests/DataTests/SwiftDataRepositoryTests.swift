@@ -10,7 +10,7 @@ struct SwiftDataRepositoryTests {
             data: data,
             refeicao: .almoco,
             nome: nome,
-            alimentoID: 3,
+            alimentoID: "taco:3",
             gramas: 80,
             nutrientes: Nutrientes(kcal: kcal, proteina: 2, carboidrato: 22.5, gordura: 0.2)
         )

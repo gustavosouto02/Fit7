@@ -23,9 +23,10 @@ enum TacoMapper {
     static func toDomain(_ dto: TacoArquivoDTO.AlimentoDTO) -> Alimento? {
         guard let kcal = dto.kcal else { return nil }
         return Alimento(
-            id: dto.id,
+            id: "taco:\(dto.id)",
+            fonte: .taco,
             nome: dto.nome,
-            categoria: dto.categoria,
+            detalhe: dto.categoria,
             porCemGramas: Nutrientes(
                 kcal: kcal,
                 proteina: dto.proteina ?? 0,
@@ -60,7 +61,7 @@ public actor TacoAlimentoRepository: AlimentoRepository {
     }
 
     private var indice: [Entrada]?
-    private var porID: [Int: Alimento] = [:]
+    private var porID: [String: Alimento] = [:]
     private let url: URL?
 
     public init() {

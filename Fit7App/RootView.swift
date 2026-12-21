@@ -1,4 +1,5 @@
 import DesignSystem
+import Domain
 import FeatureAjustes
 import FeatureDiario
 import FeatureImportacao
@@ -10,27 +11,38 @@ import SwiftUI
 struct RootView: View {
     private enum Aba: Hashable { case diario, semana, ajustes }
 
+    private struct PedidoDeRegistro: Identifiable {
+        let id = UUID()
+        let dia: Date
+        let refeicao: Refeicao
+    }
+
     private struct ArquivoImportado: Identifiable {
         let url: URL
         var id: URL { url }
     }
 
     @State private var aba: Aba = .diario
-    @State private var registrando = false
+    @State private var registro: PedidoDeRegistro?
     @State private var arquivoImportado: ArquivoImportado?
     @State private var diario: DiarioViewModel
     @State private var semana: SemanaViewModel
 
+    private let container: AppContainer
+
     init(container: AppContainer) {
+        self.container = container
         _diario = State(initialValue: container.diarioViewModel())
         _semana = State(initialValue: container.semanaViewModel())
     }
 
     var body: some View {
         TabView(selection: $aba) {
-            DiarioView(viewModel: diario) { _, _ in registrando = true }
-                .tabItem { Label("Diário", systemImage: "list.bullet") }
-                .tag(Aba.diario)
+            DiarioView(viewModel: diario) { dia, refeicao in
+                registro = PedidoDeRegistro(dia: dia, refeicao: refeicao)
+            }
+            .tabItem { Label("Diário", systemImage: "list.bullet") }
+            .tag(Aba.diario)
 
             SemanaView(viewModel: semana)
                 .tabItem { Label("Semana", systemImage: "chart.bar") }
@@ -40,7 +52,10 @@ struct RootView: View {
                 .tabItem { Label("Ajustes", systemImage: "gearshape") }
                 .tag(Aba.ajustes)
         }
-        .sheet(isPresented: $registrando, onDismiss: recarregarDiario, content: { RegistroView() })
+        .sheet(item: $registro, onDismiss: recarregarDiario) { pedido in
+            RegistroView(viewModel: container.registroViewModel(dia: pedido.dia, refeicao: pedido.refeicao))
+        }
+        .task { await container.prepararBase() }
         .sheet(item: $arquivoImportado) { arquivo in
             ImportacaoView(arquivo: arquivo.url)
         }

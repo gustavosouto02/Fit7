@@ -18,6 +18,8 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>O Fit7 usa a câmera para ler o código de barras dos produtos.</string>
 	<key>UIUserInterfaceStyle</key>
 	<string>Dark</string>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
