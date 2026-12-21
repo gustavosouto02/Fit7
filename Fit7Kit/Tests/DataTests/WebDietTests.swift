@@ -78,6 +78,9 @@ struct WebDietTests {
         #expect(almoco[2].alimentoID == "taco:410")
         #expect(almoco[0].trocas.count == 3)
 
+        // Regressão: o leite UHT não tem kcal na TACO e casava com "Leite, de vaca, desnatado, pó" (724 kcal em 200 ml).
+        #expect(plano.presets[3].itens[0].alimentoID != "taco:456")
+
         // Whey não existe na TACO: fica estimado, com a kcal que sobra no total do lanche do PDF.
         let whey = try #require(plano.presets[3].itens.first { $0.nome.hasPrefix("Whey") })
         #expect(whey.estimado)

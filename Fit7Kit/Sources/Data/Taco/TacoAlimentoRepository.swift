@@ -108,12 +108,17 @@ public actor TacoAlimentoRepository: AlimentoRepository {
             let daTaco = Set(entrada.palavras.filter { !Self.palavrasVazias.contains($0) })
             let comuns = pedidas.intersection(daTaco)
             guard comuns.contains(principal), comuns.count >= minimo else { continue }
+            // Forma concentrada (leite em pó, fruta desidratada) só casa se o nome do plano disser:
+            // 200 ml de leite não podem virar 200 g de leite em pó.
+            guard daTaco.intersection(Self.formasConcentradas).isSubset(of: pedidas) else { continue }
             // Cobertura do nome pedido, com um desconto por palavra que só a TACO tem.
             let nota = Double(comuns.count) / Double(pedidas.count) - 0.04 * Double(daTaco.subtracting(pedidas).count)
             if nota > (melhor?.nota ?? -.infinity) { melhor = (entrada.alimento, nota) }
         }
         return melhor?.alimento
     }
+
+    private static let formasConcentradas: Set<String> = ["po", "desidratado", "desidratada", "condensado", "concentrado", "liofilizado"]
 
     private static let palavrasVazias: Set<String> = ["de", "da", "do", "das", "dos", "com", "e", "em", "a", "o", "ao", "na", "no", "para"]
 
