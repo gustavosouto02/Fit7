@@ -14,8 +14,8 @@ Referências de design (fonte da verdade visual):
 ## Stack
 
 - iOS 17+, Swift 6 (strict concurrency), SwiftUI, SwiftData, Swift Charts, HealthKit, VisionKit, PDFKit, Speech, WidgetKit, StoreKit 2.
-- Pacote local `Fit7Kit` (SPM) com um target por módulo. O projeto Xcode tem só o app, o widget e os testes de UI.
-- Testes: Swift Testing; snapshots com swift-snapshot-testing; XCUITest para 3 fluxos.
+- Pacote local `Fit7Kit` (SPM) com um target por módulo. O projeto Xcode tem só o app e o widget.
+- Testes: Swift Testing, só os que passam na política abaixo. Sem testes de UI nem snapshots.
 - Backend: `fit7-proxy` (repositório à parte) chama o Gemini com structured output. A chave nunca fica no app.
 
 ## Módulos e regra de dependência
@@ -48,7 +48,7 @@ xcodebuild -scheme Fit7 -destination 'platform=iOS Simulator,name=iPhone 16' bui
 swiftformat . --lint && swiftlint --strict
 ```
 
-Rode `swift test` antes de dizer que terminou. Se um snapshot mudar de propósito, regrave e diga quais.
+Rode `swift test` antes de dizer que terminou.
 
 ## Convenções
 
@@ -87,9 +87,27 @@ As fórmulas completas estão na skill `fit7-domain-rules`.
 
 1. Leia a skill da área antes de escrever código.
 2. Mudança de regra de produto ou de arquitetura: pare e pergunte.
-3. Escreva o teste do domínio junto com a regra.
+3. Regra de produto nova ou alterada: escreva o teste junto, com os números do design.
 4. Toda tela nova: preview com dados falsos em dark, light e Dynamic Type grande.
 5. Commits em Conventional Commits, em português: `feat(diario): repetir refeição de ontem`.
+
+## Política de testes
+
+Poucos testes, todos com valor. Antes de escrever um, responda: **que bug real ele pega que o compilador, o tipo e o preview não pegam?** Se a resposta for fraca, não escreva.
+
+**Teste:**
+- Regras de produto e contas do domínio (média, saldo, meta de hoje, déficit, dia sem registro), com os números do design.
+- Fronteiras com o mundo de fora: mapeadores de resposta da IA, do Open Food Facts e do PDF, com fixture real.
+- Persistência onde dá para perder ou duplicar dado (atualizar sem duplicar, migração).
+- Critérios de "pronto quando" do plano (ex.: busca da TACO em menos de 50 ms).
+- Todo bug corrigido ganha um teste de regressão que falhava antes.
+
+**Não teste:**
+- Init, getter, soma, `switch` que só devolve um valor, código que repete a implementação.
+- UI: nada de XCUITest nem snapshot de componente. Tela se valida no preview (dark, light, Dynamic Type grande).
+- ViewModel que só repassa estado, comportamento do SwiftUI/SwiftData/Foundation.
+
+Prefira um teste com o caso real a vários casos sintéticos. Teste que ninguém consegue explicar o motivo é apagado.
 
 ## Gardener no Fit7
 
@@ -98,7 +116,7 @@ A skill `gardener` (de terceiros, só roda com `/gardener`) sobe cada erro repet
 1. **Estrutura**: fronteira de módulo SPM e `internal`/`package`. Ex.: Feature que importa `Data` não compila.
 2. **Tipos**: `enum` no lugar de `String`/`Bool`, valores não opcionais, `Kcal` e `Gramas` como tipos próprios.
 3. **Lint**: `custom_rules` no `.swiftlint.yml`, com mensagem que diz o que usar. Ex.: `Use Formatadores.kcal do Core`.
-4. **Teste**: Swift Testing no módulo afetado; regra de produto vira teste em `DomainTests`.
+4. **Teste**: Swift Testing no módulo afetado, só se passar na política de testes.
 5. **Linha neste arquivo**: por último, só para decisão de julgamento.
 
 Um PR pequeno por erro, no padrão de commits acima. Nunca faça merge sem o dono aprovar.

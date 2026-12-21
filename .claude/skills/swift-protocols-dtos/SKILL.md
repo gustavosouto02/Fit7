@@ -98,8 +98,9 @@ enum PlanoImportadoMapper {
 - Dia sem amostra de basal → `GastoDiario(fonte: .tmb, basal: metas.tmbFallback, ativo: 0)`.
 - Escrita (avaliações): `bodyMass`, `bodyFatPercentage`, `leanBodyMass`, `waistCircumference`, com a data da avaliação.
 
-## Testes obrigatórios
+## Testes (só os que valem, ver AGENTS.md)
 
-- Cada mapeador: fixture JSON real → entidade esperada.
-- Cada repositório SwiftData: `ModelConfiguration(isStoredInMemoryOnly: true)`.
-- Cada cliente HTTP: `URLProtocol` stub; nada de rede na CI.
+- Mapeador de fonte externa (IA, Open Food Facts, PDF): fixture JSON real → entidade esperada. É onde a API muda sem aviso.
+- Repositório SwiftData: só o que pode perder ou duplicar dado, com `ModelConfiguration(isStoredInMemoryOnly: true)`.
+- Cliente HTTP: só o tratamento de erro e o parse, com `URLProtocol` stub; nada de rede na CI.
+- Não teste mapeador trivial campo a campo nem CRUD que só chama o SwiftData.

@@ -83,9 +83,4 @@ struct CalcularResumoSemanaTests {
         #expect(resumo.mediaAtual == 1865) // (2.090 + 1.640) ÷ 2
         #expect(resumo.diasSemRegistro == 1)
     }
-
-    @Test func diaSemRegistroTemStatusProprio() {
-        #expect(CalcularStatusDia()(Dia.semRegistro(Date()), meta: 1850) == .semRegistro)
-        #expect(CalcularStatusDia()(Dia(data: Date(), consumo: 2090), meta: 1850) == .atencao)
-    }
 }

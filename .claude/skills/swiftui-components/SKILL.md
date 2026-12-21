@@ -71,7 +71,7 @@ public struct KPIValue: View {
 - Listas: `List` com `.listStyle(.insetGrouped)` e `.scrollContentBackground(.hidden)` quando o design pedir grupos; `LazyVStack` para dashboards (Semana).
 - Sem lógica de negócio na View: formatação de número e cor de status vêm prontas do ViewModel (ex.: `statusSemana: StatusBadge.Kind`).
 
-## Testes e previews
+## Previews (sem testes de UI)
 
-- Todo componente: `#Preview` com os estados principais + snapshot em dark, light e `.accessibility3`.
-- Nome do snapshot: `Componente_estado_tema` (ex.: `WeekChart_warn_dark`).
+- Todo componente: `#Preview` com os estados principais em dark, light e `.accessibility3`.
+- Componentes não têm teste de snapshot nem de UI (política de testes do AGENTS.md). A lógica que vale testar mora no `Domain` ou no ViewModel.
