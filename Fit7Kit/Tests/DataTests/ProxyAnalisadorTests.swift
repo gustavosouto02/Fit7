@@ -84,7 +84,7 @@ struct ProxyAnalisadorTests {
         ProxyFalso.pedidos = []
     }
 
-    func cliente(_ atestador: AtestadorFalso, _ guarda: GuardaFalsa) -> Fit7ProxyClient {
+    private func cliente(_ atestador: AtestadorFalso, _ guarda: GuardaFalsa) -> Fit7ProxyClient {
         Fit7ProxyClient(base: URL(string: "https://proxy.fit7")!, sessao: sessao, atestador: atestador, guarda: guarda)
     }
 
