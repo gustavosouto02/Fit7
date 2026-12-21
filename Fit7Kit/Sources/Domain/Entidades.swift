@@ -43,4 +43,4 @@ public enum StatusSemana: Sendable, Equatable {
 }
 
 /// Gordura corporal equivalente a 1 kg, em kcal.
-public let kcalPorKgDeGordura: Double = 7_700
+public let kcalPorKgDeGordura: Double = 7700

@@ -5,10 +5,42 @@ on:
     branches: [main]
   pull_request:
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   testes:
+    name: Testes do Fit7Kit
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - name: Testes do Fit7Kit
+      - name: swift test
         run: swift test --package-path Fit7Kit
+
+  app:
+    name: Build do app iOS
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: xcodebuild
+        run: |
+          xcodebuild build \
+            -project Fit7.xcodeproj \
+            -scheme Fit7 \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO > build.log 2>&1 && status=0 || status=$?
+          grep -E "error:|warning:|\*\* BUILD" build.log | sort -u || true
+          exit $status
+
+  lint:
+    name: SwiftLint e SwiftFormat
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar
+        run: brew install swiftlint swiftformat
+      - name: SwiftFormat
+        run: swiftformat . --lint
+      - name: SwiftLint
+        run: swiftlint --strict

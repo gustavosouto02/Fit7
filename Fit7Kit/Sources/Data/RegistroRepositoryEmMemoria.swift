@@ -8,9 +8,9 @@ public actor RegistroRepositoryEmMemoria: RegistroRepository {
     private var diasGuardados: [Dia]
     private var metasAtuais: Metas
 
-    public init(dias: [Dia] = [], metas: Metas = Metas(metaDiaria: 1_850)) {
-        self.diasGuardados = dias
-        self.metasAtuais = metas
+    public init(dias: [Dia] = [], metas: Metas = Metas(metaDiaria: 1850)) {
+        diasGuardados = dias
+        metasAtuais = metas
     }
 
     public func dias(daSemanaQueContem data: Date, inicioSemana: Int) async throws -> [Dia] {

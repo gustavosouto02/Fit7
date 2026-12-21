@@ -4,3 +4,5 @@
 --wraparguments before-first
 --wrapcollections before-first
 --self remove
+--ifdef no-indent
+--decimalgrouping 3,5
