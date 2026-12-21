@@ -50,3 +50,18 @@ public actor InMemoryPresetRepository: PresetRepository {
         guardados.removeAll { $0.id == id }
     }
 }
+
+/// Avaliações em memória, para previews e quando o SwiftData não abre.
+public actor InMemoryAvaliacaoRepository: AvaliacaoRepository {
+    private var guardadas: [Date: Avaliacao] = [:]
+
+    public init(_ avaliacoes: [Avaliacao] = []) {
+        guardadas = Dictionary(avaliacoes.map { ($0.data, $0) }, uniquingKeysWith: { _, nova in nova })
+    }
+
+    public func todas() async throws -> [Avaliacao] { guardadas.values.sorted { $0.data < $1.data } }
+
+    public func salvar(_ avaliacoes: [Avaliacao]) async throws {
+        for avaliacao in avaliacoes { guardadas[avaliacao.data] = avaliacao }
+    }
+}

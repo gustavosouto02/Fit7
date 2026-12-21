@@ -90,10 +90,25 @@ final class PresetRecord {
     }
 }
 
+/// Avaliação da nutri. Uma por data.
+@Model
+final class AvaliacaoRecord {
+    @Attribute(.unique) var data: Date
+    var pesoKg: Double?
+    var gorduraPercentual: Double?
+    var massaGordaKg: Double?
+    var massaMagraKg: Double?
+    var cinturaCm: Double?
+
+    init(data: Date) {
+        self.data = data
+    }
+}
+
 /// Cria o container do SwiftData do app.
 public enum Fit7Persistencia {
     public static func container(emMemoria: Bool = false) throws -> ModelContainer {
-        let schema = Schema([ItemRegistradoRecord.self, MetasRecord.self, PresetRecord.self])
+        let schema = Schema([ItemRegistradoRecord.self, MetasRecord.self, PresetRecord.self, AvaliacaoRecord.self])
         let configuracao = ModelConfiguration(schema: schema, isStoredInMemoryOnly: emMemoria)
         return try ModelContainer(for: schema, configurations: [configuracao])
     }

@@ -11,6 +11,16 @@ struct ItemDoPresetDTO: Codable, Sendable {
     let proteina100g: Double
     let carboidrato100g: Double
     let gordura100g: Double
+    // Campos da Fase 6: opcionais para ler presets salvos antes deles.
+    let medida: String?
+    let trocas: [TrocaDTO]?
+    let estimado: Bool?
+
+    struct TrocaDTO: Codable, Sendable {
+        let nome: String
+        let medida: String
+        let gramas: Double?
+    }
 }
 
 enum PresetMapper {
@@ -26,7 +36,10 @@ enum PresetMapper {
                     proteina: dto.proteina100g,
                     carboidrato: dto.carboidrato100g,
                     gordura: dto.gordura100g
-                )
+                ),
+                medida: dto.medida,
+                trocas: (dto.trocas ?? []).map { Troca(nome: $0.nome, medida: $0.medida, gramas: $0.gramas) },
+                estimado: dto.estimado ?? false
             )
         }
         return Preset(
@@ -49,7 +62,10 @@ enum PresetMapper {
                 kcal100g: item.porCemGramas.kcal,
                 proteina100g: item.porCemGramas.proteina,
                 carboidrato100g: item.porCemGramas.carboidrato,
-                gordura100g: item.porCemGramas.gordura
+                gordura100g: item.porCemGramas.gordura,
+                medida: item.medida,
+                trocas: item.trocas.map { ItemDoPresetDTO.TrocaDTO(nome: $0.nome, medida: $0.medida, gramas: $0.gramas) },
+                estimado: item.estimado
             )
         })
     }
