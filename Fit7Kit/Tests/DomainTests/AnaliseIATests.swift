@@ -56,7 +56,7 @@ struct AnaliseIATests {
         let gravados = await registros.guardados
         #expect(gravados.map(\.alimentoID) == ["taco:3", "taco:567", "taco:999"])
         #expect(gravados.map(\.estimado) == [false, false, true])
-        #expect(gravados.reduce(0) { $0 + $1.nutrientes.kcal }.rounded() == 588)
+        #expect(gravados.map { Int($0.nutrientes.kcal.rounded()) } == [122, 58, 408])
     }
 
     /// Exemplo real da skill: almoço registrado ≈ 540 kcal · P 56 · C 35 · G 18 contra o plano de 541 · P 72 · C 51 · G 8.
