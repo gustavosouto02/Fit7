@@ -37,6 +37,16 @@ public struct ProxyAnalisadorDeRefeicao: AnalisadorDeRefeicao {
         self.cliente = cliente
     }
 
+    /// Com o App Attest do aparelho. `nil` sem endereço `https` (proxy ainda não publicado) ou sem DeviceCheck.
+    public static func doAparelho(endereco: String?) -> ProxyAnalisadorDeRefeicao? {
+        #if canImport(DeviceCheck)
+        guard let endereco, let base = URL(string: endereco), base.scheme == "https", base.host() != nil else { return nil }
+        return ProxyAnalisadorDeRefeicao(cliente: Fit7ProxyClient(base: base, atestador: AppAttestDoSistema()))
+        #else
+        return nil
+        #endif
+    }
+
     public func analisar(texto: String) async throws -> [ItemSugerido] {
         try await decodificar { try await cliente.analisar(texto: texto) }
     }

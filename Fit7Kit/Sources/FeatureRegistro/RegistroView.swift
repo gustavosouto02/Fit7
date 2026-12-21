@@ -3,7 +3,7 @@ import DesignSystem
 import Domain
 import SwiftUI
 
-/// Sheet de registro. Nesta fase: Busca (TACO + produtos + código de barras). Texto e Foto chegam com a IA.
+/// Sheet de registro: Texto e Foto (IA com revisão), Busca (TACO, produtos, código de barras) e Presets.
 public struct RegistroView: View {
     @State private var viewModel: RegistroViewModel
     @State private var lendoCodigo = false
@@ -18,6 +18,9 @@ public struct RegistroView: View {
         NavigationStack {
             VStack(spacing: Spacing.s4) {
                 if viewModel.modoEscolha {
+                    busca
+                } else if viewModel.trocando != nil {
+                    trocandoItem
                     busca
                 } else {
                     SegmentedPills(RegistroViewModel.Modo.allCases.map { ($0, $0.titulo) }, selecao: $viewModel.modo)
@@ -59,8 +62,16 @@ public struct RegistroView: View {
         case .busca:
             busca
         case .texto, .foto:
-            ContentUnavailableView("Chega com a IA, na Fase 4", systemImage: "sparkles")
+            if let analise = viewModel.analise {
+                AnaliseView(analise: analise, registro: viewModel, modo: viewModel.modo)
+            } else {
+                ContentUnavailableView(
+                    "Análise por IA indisponível",
+                    systemImage: "sparkles",
+                    description: Text("Use a Busca ou os presets.")
+                )
                 .frame(maxHeight: .infinity)
+            }
         case .presets:
             listaDePresets
         }
@@ -94,6 +105,19 @@ public struct RegistroView: View {
             await viewModel.buscar()
         }
         .onAppear { buscaFocada = true }
+    }
+
+    /// Busca aberta por "Estimado · trocar": o alimento escolhido substitui o da revisão.
+    private var trocandoItem: some View {
+        HStack {
+            Text("Escolha o alimento certo")
+                .font(Font.fit7.subheadline)
+                .foregroundStyle(Color.fit7.textSecondary)
+            Spacer()
+            Button("Voltar à revisão") { viewModel.desistiuDeTrocar() }
+                .font(Font.fit7.subheadline)
+        }
+        .padding(.horizontal, Spacing.s4)
     }
 
     private var listaDePresets: some View {

@@ -1,0 +1,181 @@
+import Core
+import Domain
+import Foundation
+import Observation
+import OSLog
+
+/// Texto ou foto → revisão → registro. A IA só sugere; nada é gravado antes de "Adicionar" (regra 4).
+@MainActor
+@Observable
+public final class AnaliseViewModel {
+    public enum Estado: Equatable {
+        case pronto
+        case analisando(inicio: Date)
+        case revisao
+        case erro(String)
+    }
+
+    /// Uma linha da revisão, já formatada.
+    public struct Linha: Identifiable, Sendable {
+        public let id: UUID
+        public let nome: String
+        public let gramas: Int
+        public let kcal: String
+        /// "Estimado · trocar" ou "Escolha o alimento"; `nil` quando casou com confiança.
+        public let aviso: String?
+    }
+
+    public private(set) var estado: Estado = .pronto
+    public var texto = ""
+    public var contextoDaFoto = ""
+    /// O que foi enviado, para o cabeçalho da revisão ("“95g arroz…”" ou "Foto").
+    public private(set) var enviado: String?
+    public private(set) var itens: [ItemEmRevisao] = []
+    public private(set) var salvando = false
+    /// Preset do plano da nutri para a refeição de destino, para comparar.
+    private var planoDaRefeicao: [Refeicao: Preset] = [:]
+
+    private let analisar: AnalisarRefeicao
+    private let registrar: RegistrarRevisao
+    private let presets: GerenciarPresets
+    private var ultimaFoto: Data?
+
+    public init(analisar: AnalisarRefeicao, registrar: RegistrarRevisao, presets: GerenciarPresets) {
+        self.analisar = analisar
+        self.registrar = registrar
+        self.presets = presets
+    }
+
+    // MARK: Eventos
+
+    public func enviouTexto() async {
+        let texto = texto.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !texto.isEmpty else { return }
+        enviado = "\u{201C}\(texto)\u{201D}"
+        ultimaFoto = nil
+        await executar { try await self.analisar(texto: texto) }
+    }
+
+    /// - Parameter jpeg: já reduzida para até 1024 px.
+    public func tirouFoto(_ jpeg: Data) async {
+        enviado = contextoDaFoto.isEmpty ? "Foto" : "Foto · \(contextoDaFoto)"
+        ultimaFoto = jpeg
+        let contexto = contextoDaFoto.isEmpty ? nil : contextoDaFoto
+        await executar { try await self.analisar(foto: jpeg, contexto: contexto) }
+    }
+
+    public func tentarDeNovo() async {
+        if let ultimaFoto {
+            await tirouFoto(ultimaFoto)
+        } else {
+            await enviouTexto()
+        }
+    }
+
+    public func voltar() {
+        estado = .pronto
+        itens = []
+    }
+
+    public func mudouGramas(_ id: ItemEmRevisao.ID, para gramas: Int) {
+        guard let indice = itens.firstIndex(where: { $0.id == id }) else { return }
+        itens[indice].gramas = Double(gramas)
+    }
+
+    public func removeu(_ id: ItemEmRevisao.ID) {
+        itens.removeAll { $0.id == id }
+        if itens.isEmpty { estado = .pronto }
+    }
+
+    /// A pessoa escolheu na Busca o alimento certo para um item.
+    public func trocou(_ id: ItemEmRevisao.ID, por alimento: Alimento) {
+        guard let indice = itens.firstIndex(where: { $0.id == id }) else { return }
+        itens[indice].trocar(por: alimento)
+    }
+
+    /// Grava na refeição. Devolve `true` se gravou.
+    public func adicionar(refeicao: Refeicao, dia: Date) async -> Bool {
+        guard podeAdicionar, !salvando else { return false }
+        salvando = true
+        defer { salvando = false }
+        do {
+            try await registrar(itens, refeicao: refeicao, dia: dia)
+            return true
+        } catch {
+            Log.logger("analise").error("Falha ao gravar a revisão: \(error.localizedDescription, privacy: .public)")
+            estado = .erro("Não deu para salvar. Tente de novo.")
+            return false
+        }
+    }
+
+    /// Guarda a revisão como preset manual (ex.: uma refeição que se repete).
+    public func salvarComoPreset(nome: String, refeicao: Refeicao) async {
+        let itensDoPreset = itens.compactMap { item in item.alimento.map { ItemDoPreset(alimento: $0, gramas: item.gramas) } }
+        guard !itensDoPreset.isEmpty else { return }
+        try? await presets.salvar(Preset(nome: nome, refeicaoPadrao: refeicao, itens: itensDoPreset))
+    }
+
+    /// Carrega o preset do plano da nutri de cada refeição (o primeiro, que aparece no Diário).
+    public func carregarPlano() async {
+        let doPlano = await ((try? presets.todos()) ?? []).filter { $0.origem == .planoNutri && $0.mostrarNoDiario }
+        planoDaRefeicao = Dictionary(doPlano.compactMap { preset in preset.refeicaoPadrao.map { ($0, preset) } }) { primeiro, _ in
+            primeiro
+        }
+    }
+
+    // MARK: Tela
+
+    public var linhas: [Linha] {
+        itens.map { item in
+            Linha(
+                id: item.id,
+                nome: item.nomeSugerido,
+                gramas: Int(item.gramas.rounded()),
+                kcal: item.alimento == nil ? "—" : Formatadores.kcal(item.nutrientes.kcal),
+                aviso: item.alimento == nil ? "Escolha o alimento" : (item.estimado ? "Estimado · trocar" : nil)
+            )
+        }
+    }
+
+    /// Todos os itens precisam de alimento da base: kcal nunca vem da IA.
+    public var podeAdicionar: Bool {
+        !itens.isEmpty && itens.allSatisfy { $0.alimento != nil }
+    }
+
+    /// "Adicionar · 588 kcal": soma das linhas como aparecem, para o total bater com o que se vê.
+    public var tituloDoBotao: String {
+        guard podeAdicionar else { return "Escolha os alimentos marcados" }
+        let total = itens.reduce(0) { $0 + $1.nutrientes.kcal.rounded() }
+        return "Adicionar · \(Formatadores.kcal(total)) kcal"
+    }
+
+    /// "Mesmas kcal do plano · −16 g de proteína", quando há plano para a refeição.
+    public func comparacao(refeicao: Refeicao) -> String? {
+        guard podeAdicionar, let plano = planoDaRefeicao[refeicao] else { return nil }
+        return CompararComPlano()(itens, com: plano).mensagem
+    }
+
+    // MARK: Privado
+
+    private func executar(_ analise: @escaping () async throws -> [ItemEmRevisao]) async {
+        estado = .analisando(inicio: Date())
+        do {
+            let resultado = try await analise()
+            itens = resultado
+            estado = resultado.isEmpty ? .erro("Nenhum alimento reconhecido. Descreva de outro jeito ou use a Busca.") : .revisao
+        } catch let erro as ErroDeAnalise {
+            estado = .erro(Self.mensagem(erro))
+        } catch {
+            estado = .erro(Self.mensagem(.servidor))
+        }
+    }
+
+    static func mensagem(_ erro: ErroDeAnalise) -> String {
+        switch erro {
+        case .semConexao: "Sem conexão. A Busca funciona offline."
+        case .limiteDiario: "Limite de análises de hoje atingido. Use a Busca ou os presets."
+        case .aparelhoNaoSuportado: "A análise por IA precisa de um iPhone (não roda no simulador)."
+        case .servidor: "A análise não respondeu. Tente de novo ou use a Busca."
+        }
+    }
+}
