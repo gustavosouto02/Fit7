@@ -55,6 +55,25 @@ enum MetasMapper {
     static let padrao = Metas(metaDiaria: 1850, inicioSemana: 2)
 
     static func toDomain(_ record: MetasRecord) -> Metas {
-        Metas(metaDiaria: record.metaDiaria, inicioSemana: record.inicioSemana)
+        Metas(
+            metaDiaria: record.metaDiaria,
+            inicioSemana: record.inicioSemana,
+            tmb: record.tmb,
+            macros: Nutrientes(
+                kcal: 0,
+                proteina: record.metaProteina,
+                carboidrato: record.metaCarboidrato,
+                gordura: record.metaGordura
+            )
+        )
+    }
+
+    static func atualizar(_ record: MetasRecord, com metas: Metas) {
+        record.metaDiaria = metas.metaDiaria
+        record.inicioSemana = metas.inicioSemana
+        record.tmb = metas.tmb
+        record.metaProteina = metas.macros.proteina
+        record.metaCarboidrato = metas.macros.carboidrato
+        record.metaGordura = metas.macros.gordura
     }
 }

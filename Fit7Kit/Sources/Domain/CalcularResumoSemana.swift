@@ -17,6 +17,8 @@ public struct ResumoSemana: Sendable, Equatable {
     public let status: StatusSemana
     /// Dias fechados sem nenhum registro (contados como neutros).
     public let diasSemRegistro: Int
+    /// Algum dia do déficit usou a TMB por falta de dados do Watch.
+    public let gastoEstimado: Bool
 }
 
 /// Calcula o resumo da semana. Função pura; as fórmulas estão na skill `fit7-domain-rules`.
@@ -61,7 +63,8 @@ public struct CalcularResumoSemana: Sendable {
             gorduraEstimadaKg: deficit / kcalPorKgDeGordura,
             projecaoSemanaKg: projecao,
             status: Self.status(saldo: saldo, metaDeHoje: metaDeHoje, metaDiaria: metas.metaDiaria),
-            diasSemRegistro: diasSemRegistro
+            diasSemRegistro: diasSemRegistro,
+            gastoEstimado: considerados.contains(where: \.gastoEstimado)
         )
     }
 

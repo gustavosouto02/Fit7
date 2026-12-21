@@ -48,6 +48,11 @@ final class ItemRegistradoRecord {
 final class MetasRecord {
     var metaDiaria: Double
     var inicioSemana: Int
+    // Campos novos com valor padrão: o SwiftData migra sozinho quem já tinha metas salvas.
+    var tmb: Double = 1780
+    var metaProteina: Double = 150
+    var metaCarboidrato: Double = 190
+    var metaGordura: Double = 55
 
     init(metaDiaria: Double, inicioSemana: Int) {
         self.metaDiaria = metaDiaria

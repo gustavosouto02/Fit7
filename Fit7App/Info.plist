@@ -20,6 +20,10 @@
 	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>O Fit7 usa a câmera para ler o código de barras dos produtos.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>O Fit7 lê sua energia basal e ativa para calcular o déficit real da semana.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>O Fit7 grava no Apple Saúde as medidas das avaliações da sua nutricionista.</string>
 	<key>UIUserInterfaceStyle</key>
 	<string>Dark</string>
 	<key>LSSupportsOpeningDocumentsInPlace</key>

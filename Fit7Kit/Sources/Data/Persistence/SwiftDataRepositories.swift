@@ -51,10 +51,11 @@ public actor SwiftDataMetasRepository: MetasRepository {
 
     public func salvar(_ metas: Metas) async throws {
         if let atual = try modelContext.fetch(FetchDescriptor<MetasRecord>()).first {
-            atual.metaDiaria = metas.metaDiaria
-            atual.inicioSemana = metas.inicioSemana
+            MetasMapper.atualizar(atual, com: metas)
         } else {
-            modelContext.insert(MetasRecord(metaDiaria: metas.metaDiaria, inicioSemana: metas.inicioSemana))
+            let novo = MetasRecord(metaDiaria: metas.metaDiaria, inicioSemana: metas.inicioSemana)
+            MetasMapper.atualizar(novo, com: metas)
+            modelContext.insert(novo)
         }
         try modelContext.save()
     }
