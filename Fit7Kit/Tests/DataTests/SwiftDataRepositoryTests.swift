@@ -57,4 +57,24 @@ struct SwiftDataRepositoryTests {
         let original = item("Frango", em: Date(timeIntervalSince1970: 1_766_000_000), kcal: 159)
         #expect(ItemRegistradoMapper.toDomain(ItemRegistradoMapper.toRecord(original)) == original)
     }
+
+    /// Os itens do preset vão como JSON: nenhum campo pode se perder na ida e volta, e salvar de novo não duplica.
+    @Test func presetIdaEVoltaSemDuplicar() async throws {
+        let repositorio = try SwiftDataPresetRepository.criar(container: Fit7Persistencia.container(emMemoria: true))
+        var preset = Preset(nome: "Almoço Nutri", refeicaoPadrao: .almoco, itens: [
+            ItemDoPreset(
+                nome: "Arroz",
+                alimentoID: "taco:3",
+                gramas: 95,
+                porCemGramas: .init(kcal: 128, proteina: 2.5, carboidrato: 28.1, gordura: 0.2)
+            ),
+        ])
+        try await repositorio.salvar(preset)
+
+        preset.nome = "Almoço da nutri"
+        preset.mostrarNoDiario = false
+        try await repositorio.salvar(preset)
+
+        #expect(try await repositorio.todos() == [preset])
+    }
 }

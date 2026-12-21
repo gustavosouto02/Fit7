@@ -1,30 +1,36 @@
 import DesignSystem
 import SwiftUI
 
-/// Ajustes enxuto: 6 linhas em 2 grupos ("menos é mais").
+/// Ajustes enxuto: metas, presets e integrações ("menos é mais").
 public struct AjustesView: View {
-    public init() {}
+    private let presets: PresetsViewModel
+    private let escolherAlimento: EscolherAlimento
+
+    public init(presets: PresetsViewModel, escolherAlimento: EscolherAlimento) {
+        self.presets = presets
+        self.escolherAlimento = escolherAlimento
+    }
 
     public var body: some View {
         NavigationStack {
             List {
                 Section {
                     LabeledContent("Meta diária", value: "1.850 kcal")
-                    LabeledContent("Início da semana", value: "Segunda")
-                    LabeledContent("Presets", value: "—")
+                    LabeledContent("Semana começa", value: "Segunda")
+                    NavigationLink("Presets") {
+                        PresetsView(viewModel: presets, escolherAlimento: escolherAlimento)
+                    }
                 }
+                .listRowBackground(Color.fit7.bgSurface)
                 Section {
+                    LabeledContent("Nutricionista", value: "—")
                     LabeledContent("Apple Saúde", value: "—")
-                    LabeledContent("Importar do nutricionista", value: "")
-                    LabeledContent("Sobre", value: "")
                 }
+                .listRowBackground(Color.fit7.bgSurface)
             }
+            .scrollContentBackground(.hidden)
+            .background(Color.fit7.bgBase)
             .navigationTitle("Ajustes")
         }
     }
-}
-
-#Preview {
-    AjustesView()
-        .preferredColorScheme(.dark)
 }

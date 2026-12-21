@@ -1,3 +1,4 @@
+import Core
 import DesignSystem
 import Domain
 import SwiftUI
@@ -16,14 +17,24 @@ public struct RegistroView: View {
     public var body: some View {
         NavigationStack {
             VStack(spacing: Spacing.s4) {
-                SegmentedPills(RegistroViewModel.Modo.allCases.map { ($0, $0.titulo) }, selecao: $viewModel.modo)
-                    .padding(.horizontal, Spacing.s4)
-                conteudo
+                if viewModel.modoEscolha {
+                    busca
+                } else {
+                    SegmentedPills(RegistroViewModel.Modo.allCases.map { ($0, $0.titulo) }, selecao: $viewModel.modo)
+                        .padding(.horizontal, Spacing.s4)
+                    conteudo
+                }
             }
             .padding(.top, Spacing.s2)
             .background(Color.fit7.bgElevated)
             .toolbar {
-                ToolbarItem(placement: .principal) { seletorDeRefeicao }
+                ToolbarItem(placement: .principal) {
+                    if viewModel.modoEscolha {
+                        Text("Adicionar ao preset").font(Font.fit7.headline)
+                    } else {
+                        seletorDeRefeicao
+                    }
+                }
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Fechar") { dismiss() }
                 }
@@ -51,8 +62,7 @@ public struct RegistroView: View {
             ContentUnavailableView("Chega com a IA, na Fase 4", systemImage: "sparkles")
                 .frame(maxHeight: .infinity)
         case .presets:
-            ContentUnavailableView("Presets chegam no próximo passo", systemImage: "bolt")
-                .frame(maxHeight: .infinity)
+            listaDePresets
         }
     }
 
@@ -84,6 +94,41 @@ public struct RegistroView: View {
             await viewModel.buscar()
         }
         .onAppear { buscaFocada = true }
+    }
+
+    private var listaDePresets: some View {
+        List(viewModel.presets) { preset in
+            Button {
+                Task { await viewModel.escolheuPreset(preset) }
+            } label: {
+                HStack {
+                    Image(systemName: "bolt.fill").foregroundStyle(Color.fit7.textSecondary)
+                    Text(preset.nome)
+                        .font(Font.fit7.callout)
+                        .foregroundStyle(Color.fit7.textPrimary)
+                    Spacer()
+                    Text("\(Formatadores.kcal(preset.total.kcal)) kcal")
+                        .font(Font.fit7.subheadline)
+                        .monospacedDigit()
+                        .foregroundStyle(Color.fit7.textSecondary)
+                }
+                .frame(minHeight: Metrics.touchMin)
+                .contentShape(.rect)
+            }
+            .listRowBackground(Color.fit7.bgElevated)
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .overlay {
+            if viewModel.presets.isEmpty {
+                ContentUnavailableView(
+                    "Nenhum preset ainda",
+                    systemImage: "bolt",
+                    description: Text("Crie em Ajustes › Presets.")
+                )
+            }
+        }
+        .task { await viewModel.carregarPresets() }
     }
 
     private var campoDeBusca: some View {
@@ -221,13 +266,21 @@ private actor SemRegistro: RegistroRepository {
     func remover(id _: ItemRegistrado.ID) async throws {}
 }
 
+private struct SemPresets: PresetRepository {
+    func todos() async throws -> [Preset] { [] }
+    func salvar(_: Preset) async throws {}
+    func remover(id _: Preset.ID) async throws {}
+}
+
 #Preview {
     let viewModel = RegistroViewModel(
         dia: Date(),
         refeicao: .almoco,
         buscarAlimentos: BuscarAlimentos(base: BaseDeExemplo(), produtos: nil),
         porCodigoDeBarras: BuscarPorCodigoDeBarras(produtos: nil),
-        registrarItens: RegistrarItens(registros: SemRegistro())
+        registrarItens: RegistrarItens(registros: SemRegistro()),
+        gerenciarPresets: GerenciarPresets(presets: SemPresets()),
+        registrarPreset: RegistrarPreset(registros: SemRegistro())
     )
     viewModel.termo = "frango"
     return RegistroView(viewModel: viewModel)

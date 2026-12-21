@@ -59,3 +59,44 @@ public actor SwiftDataMetasRepository: MetasRepository {
         try modelContext.save()
     }
 }
+
+/// Presets no SwiftData, na ordem em que foram criados.
+@ModelActor
+public actor SwiftDataPresetRepository: PresetRepository {
+    public static func criar(container: ModelContainer) -> SwiftDataPresetRepository {
+        SwiftDataPresetRepository(modelContainer: container)
+    }
+
+    public func todos() async throws -> [Preset] {
+        let descritor = FetchDescriptor<PresetRecord>(sortBy: [SortDescriptor(\.criadoEm)])
+        return try modelContext.fetch(descritor).map(PresetMapper.toDomain)
+    }
+
+    public func salvar(_ preset: Preset) async throws {
+        let id = preset.id
+        let json = try PresetMapper.itensJSON(preset)
+        if let existente = try modelContext.fetch(FetchDescriptor<PresetRecord>(predicate: #Predicate { $0.id == id })).first {
+            existente.nome = preset.nome
+            existente.refeicaoPadrao = preset.refeicaoPadrao?.rawValue
+            existente.mostrarNoDiario = preset.mostrarNoDiario
+            existente.itensJSON = json
+            existente.origem = preset.origem.rawValue
+        } else {
+            modelContext.insert(PresetRecord(
+                id: preset.id,
+                nome: preset.nome,
+                refeicaoPadrao: preset.refeicaoPadrao?.rawValue,
+                mostrarNoDiario: preset.mostrarNoDiario,
+                itensJSON: json,
+                origem: preset.origem.rawValue,
+                criadoEm: Date()
+            ))
+        }
+        try modelContext.save()
+    }
+
+    public func remover(id: Preset.ID) async throws {
+        try modelContext.delete(model: PresetRecord.self, where: #Predicate { $0.id == id })
+        try modelContext.save()
+    }
+}

@@ -43,23 +43,54 @@ public final class RegistroViewModel {
     public private(set) var salvando = false
     /// Vira `true` depois de gravar; a tela fecha o sheet.
     public private(set) var concluido = false
+    public private(set) var presets: [Preset] = []
 
     private let buscarAlimentos: BuscarAlimentos
     private let porCodigoDeBarras: BuscarPorCodigoDeBarras
     private let registrarItens: RegistrarItens
+    private let gerenciarPresets: GerenciarPresets
+    private let registrarPreset: RegistrarPreset
+    private let aoEscolher: (@MainActor (Alimento, Double) -> Void)?
 
+    /// - Parameter aoEscolher: modo "escolher alimento" (editor de preset): devolve o alimento e as gramas sem gravar no diário.
     public init(
         dia: Date,
         refeicao: Refeicao,
         buscarAlimentos: BuscarAlimentos,
         porCodigoDeBarras: BuscarPorCodigoDeBarras,
-        registrarItens: RegistrarItens
+        registrarItens: RegistrarItens,
+        gerenciarPresets: GerenciarPresets,
+        registrarPreset: RegistrarPreset,
+        aoEscolher: (@MainActor (Alimento, Double) -> Void)? = nil
     ) {
         self.dia = dia
         self.refeicao = refeicao
         self.buscarAlimentos = buscarAlimentos
         self.porCodigoDeBarras = porCodigoDeBarras
         self.registrarItens = registrarItens
+        self.gerenciarPresets = gerenciarPresets
+        self.registrarPreset = registrarPreset
+        self.aoEscolher = aoEscolher
+    }
+
+    /// Escolhendo um alimento para um preset: só a busca, sem gravar no diário.
+    public var modoEscolha: Bool { aoEscolher != nil }
+
+    public func carregarPresets() async {
+        presets = await (try? gerenciarPresets.todos()) ?? []
+    }
+
+    public func escolheuPreset(_ preset: Preset) async {
+        guard !salvando else { return }
+        salvando = true
+        defer { salvando = false }
+        do {
+            try await registrarPreset(preset, dia: dia, refeicao: refeicao)
+            concluido = true
+        } catch {
+            Log.logger("registro").error("Falha ao registrar preset: \(error.localizedDescription, privacy: .public)")
+            aviso = "Não deu para salvar. Tente de novo."
+        }
     }
 
     /// Chamado a cada mudança do termo (a tela espera 250 ms entre teclas).
@@ -110,11 +141,17 @@ public final class RegistroViewModel {
 
     /// "Adicionar ao Almoço · 159 kcal"
     public var tituloDoBotao: String {
-        "Adicionar ao \(refeicao.titulo) · \(Formatadores.kcal(kcalDoSelecionado)) kcal"
+        let destino = modoEscolha ? "preset" : refeicao.titulo
+        return "Adicionar ao \(destino) · \(Formatadores.kcal(kcalDoSelecionado)) kcal"
     }
 
     public func adicionar() async {
         guard let selecionado, !salvando else { return }
+        if let aoEscolher {
+            aoEscolher(selecionado, Double(gramas))
+            concluido = true
+            return
+        }
         salvando = true
         defer { salvando = false }
         do {

@@ -36,6 +36,14 @@ public struct DiarioTela: Sendable {
     public let secoes: [Secao]
 }
 
+/// Faixa de "Desfazer" que aparece por alguns segundos depois de uma ação no Diário.
+public struct Desfazer: Identifiable, Sendable {
+    public let id = UUID()
+    public let texto: String
+    let criados: [ItemRegistrado]
+    let apagados: [ItemRegistrado]
+}
+
 @MainActor
 @Observable
 public final class DiarioViewModel {
@@ -49,18 +57,99 @@ public final class DiarioViewModel {
     public private(set) var diaSelecionado: Date
     /// Refeições abertas na tela. Começam abertas as que têm itens e a do horário atual.
     public var abertas: Set<Refeicao> = []
+    /// Presets marcados para aparecer no Diário, na ordem de criação.
+    public private(set) var chips: [Preset] = []
+    public private(set) var desfazer: Desfazer?
 
     private let obterDiario: ObterDiario
+    private let presets: GerenciarPresets
+    private let registrarPreset: RegistrarPreset
+    private let editar: EditarDiario
     private let relogio: any Relogio
+    private var ultimo: Diario?
 
-    public init(obterDiario: ObterDiario, relogio: any Relogio = RelogioDoSistema()) {
+    public init(
+        obterDiario: ObterDiario,
+        presets: GerenciarPresets,
+        registrarPreset: RegistrarPreset,
+        editar: EditarDiario,
+        relogio: any Relogio = RelogioDoSistema()
+    ) {
         self.obterDiario = obterDiario
+        self.presets = presets
+        self.registrarPreset = registrarPreset
+        self.editar = editar
         self.relogio = relogio
         diaSelecionado = Calendar.current.startOfDay(for: relogio.agora)
     }
 
     public func aoAparecer() async {
         await carregar(reabrir: true)
+    }
+
+    // MARK: - Ações (cada uma deixa um "Desfazer")
+
+    public func tocouPreset(_ preset: Preset) async {
+        await executar { [self] in
+            let criados = try await registrarPreset(preset, dia: diaSelecionado)
+            let destino = criados.first?.refeicao.titulo ?? "diário"
+            return Desfazer(texto: "\(preset.nome) no \(destino)", criados: criados, apagados: [])
+        }
+    }
+
+    public func apagou(_ linha: DiarioTela.Linha.ID) async {
+        guard let item = item(linha) else { return }
+        await executar { [self] in
+            try await editar.apagar([item])
+            return Desfazer(texto: "\(item.nome) apagado", criados: [], apagados: [item])
+        }
+    }
+
+    public func duplicou(_ linha: DiarioTela.Linha.ID) async {
+        guard let item = item(linha) else { return }
+        await executar { [self] in
+            let copia = try await editar.duplicar(item)
+            return Desfazer(texto: "\(item.nome) duplicado", criados: [copia], apagados: [])
+        }
+    }
+
+    /// Copia a mesma refeição do dia anterior ao escolhido.
+    public func repetirDeOntem(_ refeicao: Refeicao) async {
+        guard let ontem = Calendar.current.date(byAdding: .day, value: -1, to: diaSelecionado) else { return }
+        await executar { [self] in
+            let criados = try await editar.repetir(refeicao, de: ontem, em: diaSelecionado)
+            let texto = criados.isEmpty ? "Ontem não tem \(refeicao.titulo)" : "\(refeicao.titulo) de ontem repetido"
+            return Desfazer(texto: texto, criados: criados, apagados: [])
+        }
+    }
+
+    public func desfez() async {
+        guard let desfazer else { return }
+        self.desfazer = nil
+        do {
+            try await editar.apagar(desfazer.criados)
+            try await editar.restaurar(desfazer.apagados)
+        } catch {
+            Log.logger("diario").error("Falha ao desfazer: \(error.localizedDescription, privacy: .public)")
+        }
+        await recarregar()
+    }
+
+    public func fechouDesfazer(_ id: Desfazer.ID) {
+        if desfazer?.id == id { desfazer = nil }
+    }
+
+    private func executar(_ acao: () async throws -> Desfazer) async {
+        do {
+            desfazer = try await acao()
+        } catch {
+            Log.logger("diario").error("Falha na ação do diário: \(error.localizedDescription, privacy: .public)")
+        }
+        await recarregar()
+    }
+
+    private func item(_ id: DiarioTela.Linha.ID) -> ItemRegistrado? {
+        ultimo?.itens.values.lazy.flatMap(\.self).first { $0.id == id }
     }
 
     public func selecionou(_ dia: Date) async {
@@ -81,6 +170,8 @@ public final class DiarioViewModel {
     private func carregar(reabrir: Bool) async {
         do {
             let diario = try await obterDiario(dia: diaSelecionado)
+            chips = try await presets.todos().filter(\.mostrarNoDiario)
+            ultimo = diario
             if reabrir {
                 abertas = Set(diario.itens.keys)
                 if diario.ehHoje { abertas.insert(refeicaoSugerida) }
