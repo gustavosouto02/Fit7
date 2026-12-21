@@ -120,7 +120,7 @@ public actor Fit7ProxyClient {
 
         var pedidoDoDesafio = URLRequest(url: base.appending(path: "v1/attest/desafio"))
         pedidoDoDesafio.timeoutInterval = 15
-        let resposta = try JSONDecoder().decode([String: String].self, from: executar(pedidoDoDesafio))
+        let resposta = try await JSONDecoder().decode([String: String].self, from: executar(pedidoDoDesafio))
         guard let desafio = resposta["desafio"] else { throw ErroDoProxy.servidor(status: 200) }
 
         let chave = try await atestador.gerarChave()
