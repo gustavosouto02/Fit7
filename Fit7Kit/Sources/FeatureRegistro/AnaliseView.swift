@@ -228,7 +228,7 @@ private struct RevisaoDaAnalise: View {
 
 #if DEBUG
 /// IA, TACO e repositórios de mentira, com a revisão do canvas.
-private struct ExemploDeAnalise: AnalisadorDeRefeicao, CasadorDeAlimentos, AlimentoRepository, RegistroRepository, PresetRepository {
+private struct ExemploDeAnalise: AnalisadorDeRefeicao, CasadorDeAlimentos, AlimentoRepository, PresetRepository {
     static let alimentos = [
         "Arroz branco cozido": Alimento(
             id: "taco:3", fonte: .taco, nome: "Arroz, tipo 1, cozido", detalhe: "Cereais",
@@ -258,9 +258,6 @@ private struct ExemploDeAnalise: AnalisadorDeRefeicao, CasadorDeAlimentos, Alime
     func melhorCorrespondencia(_ nome: String) async throws -> Alimento? { Self.alimentos[nome] }
     func buscar(_: String, limite _: Int) async throws -> [Alimento] { Array(Self.alimentos.values) }
     func alimento(id: Alimento.ID) async throws -> Alimento? { Self.alimentos.values.first { $0.id == id } }
-    func itens(de _: Date, ate _: Date) async throws -> [ItemRegistrado] { [] }
-    func salvar(_: [ItemRegistrado]) async throws {}
-    func remover(id _: ItemRegistrado.ID) async throws {}
     func todos() async throws -> [Preset] { [] }
     func salvar(_: Preset) async throws {}
     func remover(id _: Preset.ID) async throws {}
@@ -268,9 +265,10 @@ private struct ExemploDeAnalise: AnalisadorDeRefeicao, CasadorDeAlimentos, Alime
     @MainActor
     static func registro() -> RegistroViewModel {
         let exemplo = ExemploDeAnalise()
+        let registros = RegistrosDeExemplo()
         let analise = AnaliseViewModel(
             analisar: AnalisarRefeicao(analisador: exemplo, casador: exemplo),
-            registrar: RegistrarRevisao(registros: exemplo),
+            registrar: RegistrarRevisao(registros: registros),
             presets: GerenciarPresets(presets: exemplo)
         )
         analise.texto = "95g arroz branco, 75g feijão preto, 170g frango à milanesa, molho da casa"
@@ -279,12 +277,19 @@ private struct ExemploDeAnalise: AnalisadorDeRefeicao, CasadorDeAlimentos, Alime
             refeicao: .almoco,
             buscarAlimentos: BuscarAlimentos(base: exemplo, produtos: nil),
             porCodigoDeBarras: BuscarPorCodigoDeBarras(produtos: nil),
-            registrarItens: RegistrarItens(registros: exemplo),
+            registrarItens: RegistrarItens(registros: registros),
             gerenciarPresets: GerenciarPresets(presets: exemplo),
-            registrarPreset: RegistrarPreset(registros: exemplo),
+            registrarPreset: RegistrarPreset(registros: registros),
             analise: analise
         )
     }
+}
+
+/// Diário que não guarda nada.
+private struct RegistrosDeExemplo: RegistroRepository {
+    func itens(de _: Date, ate _: Date) async throws -> [ItemRegistrado] { [] }
+    func salvar(_: [ItemRegistrado]) async throws {}
+    func remover(id _: ItemRegistrado.ID) async throws {}
 }
 
 #Preview("Revisão da IA") {
