@@ -8,7 +8,7 @@ final class ItemRegistradoRecord {
     var data: Date
     var refeicao: String
     var nome: String
-    var alimentoID: Int?
+    var alimentoID: String?
     var gramas: Double
     var kcal: Double
     var proteina: Double
@@ -21,7 +21,7 @@ final class ItemRegistradoRecord {
         data: Date,
         refeicao: String,
         nome: String,
-        alimentoID: Int?,
+        alimentoID: String?,
         gramas: Double,
         kcal: Double,
         proteina: Double,

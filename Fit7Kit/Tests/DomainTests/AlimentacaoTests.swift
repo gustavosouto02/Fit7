@@ -5,9 +5,10 @@ import Testing
 @Suite("Alimentação")
 struct AlimentacaoTests {
     let frangoGrelhado = Alimento(
-        id: 410,
+        id: "taco:410",
+        fonte: .taco,
         nome: "Frango, peito, sem pele, grelhado",
-        categoria: "Carnes e derivados",
+        detalhe: "Carnes e derivados",
         porCemGramas: Nutrientes(kcal: 159, proteina: 32, carboidrato: 0, gordura: 2.5)
     )
 
@@ -16,7 +17,7 @@ struct AlimentacaoTests {
 
         #expect(item.nutrientes.kcal == 238.5)
         #expect(item.nutrientes.proteina == 48)
-        #expect(item.alimentoID == 410)
+        #expect(item.alimentoID == "taco:410")
         #expect(item.estimado == false)
     }
 }

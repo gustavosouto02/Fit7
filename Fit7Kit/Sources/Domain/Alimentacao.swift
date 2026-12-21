@@ -32,17 +32,25 @@ public struct Nutrientes: Sendable, Equatable, Hashable {
     }
 }
 
-/// Alimento de uma base de composição (TACO ou Open Food Facts).
+/// Alimento de uma base de composição: a TACO ou um produto do Open Food Facts.
 public struct Alimento: Sendable, Equatable, Hashable, Identifiable {
-    public let id: Int
+    public enum Fonte: String, Sendable, Hashable {
+        case taco, produto
+    }
+
+    /// Único entre as fontes: "taco:410", "off:7891000100103".
+    public let id: String
+    public let fonte: Fonte
     public let nome: String
-    public let categoria: String
+    /// Categoria da TACO ou marca do produto.
+    public let detalhe: String
     public let porCemGramas: Nutrientes
 
-    public init(id: Int, nome: String, categoria: String, porCemGramas: Nutrientes) {
+    public init(id: String, fonte: Fonte, nome: String, detalhe: String, porCemGramas: Nutrientes) {
         self.id = id
+        self.fonte = fonte
         self.nome = nome
-        self.categoria = categoria
+        self.detalhe = detalhe
         self.porCemGramas = porCemGramas
     }
 }
@@ -76,8 +84,8 @@ public struct ItemRegistrado: Sendable, Equatable, Identifiable {
     public var data: Date
     public var refeicao: Refeicao
     public var nome: String
-    /// Id na TACO. `nil` quando o item foi estimado.
-    public var alimentoID: Int?
+    /// Id do alimento na base (`Alimento.id`). `nil` quando o item foi estimado.
+    public var alimentoID: String?
     public var gramas: Double
     public var nutrientes: Nutrientes
     /// `true` quando não houve correspondência confiável na base.
@@ -88,7 +96,7 @@ public struct ItemRegistrado: Sendable, Equatable, Identifiable {
         data: Date,
         refeicao: Refeicao,
         nome: String,
-        alimentoID: Int?,
+        alimentoID: String?,
         gramas: Double,
         nutrientes: Nutrientes,
         estimado: Bool = false

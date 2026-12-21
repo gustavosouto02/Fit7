@@ -1,0 +1,137 @@
+import Core
+import Domain
+import Foundation
+import Observation
+import OSLog
+
+@MainActor
+@Observable
+public final class RegistroViewModel {
+    public enum Modo: Hashable, CaseIterable {
+        case texto, foto, busca, presets
+
+        var titulo: String {
+            switch self {
+            case .texto: "Texto"
+            case .foto: "Foto"
+            case .busca: "Busca"
+            case .presets: "Presets"
+            }
+        }
+    }
+
+    public struct Resultado: Identifiable, Sendable {
+        public var id: String { alimento.id }
+        public let alimento: Alimento
+        public let nome: String
+        /// "TACO" ou a marca do produto.
+        public let fonte: String
+        /// kcal por 100 g, formatado.
+        public let kcal: String
+    }
+
+    public var modo: Modo = .busca
+    public var refeicao: Refeicao
+    public let dia: Date
+    public var termo = ""
+    public private(set) var resultados: [Resultado] = []
+    /// Sem rede ou Open Food Facts fora: a busca segue só com a TACO.
+    public private(set) var produtosIndisponiveis = false
+    public private(set) var aviso: String?
+    public private(set) var selecionado: Alimento?
+    public var gramas = 100
+    public private(set) var salvando = false
+    /// Vira `true` depois de gravar; a tela fecha o sheet.
+    public private(set) var concluido = false
+
+    private let buscarAlimentos: BuscarAlimentos
+    private let porCodigoDeBarras: BuscarPorCodigoDeBarras
+    private let registrarItens: RegistrarItens
+
+    public init(
+        dia: Date,
+        refeicao: Refeicao,
+        buscarAlimentos: BuscarAlimentos,
+        porCodigoDeBarras: BuscarPorCodigoDeBarras,
+        registrarItens: RegistrarItens
+    ) {
+        self.dia = dia
+        self.refeicao = refeicao
+        self.buscarAlimentos = buscarAlimentos
+        self.porCodigoDeBarras = porCodigoDeBarras
+        self.registrarItens = registrarItens
+    }
+
+    /// Chamado a cada mudança do termo (a tela espera 250 ms entre teclas).
+    public func buscar() async {
+        let termo = termo
+        aviso = nil
+        guard !termo.trimmingCharacters(in: .whitespaces).isEmpty else {
+            resultados = []
+            return
+        }
+        do {
+            let daBase = try await buscarAlimentos.naBase(termo)
+            guard termo == self.termo else { return }
+            resultados = daBase.map(Self.resultado)
+            let produtos = await buscarAlimentos.emProdutos(termo)
+            guard termo == self.termo else { return }
+            produtosIndisponiveis = produtos == nil
+            resultados += (produtos ?? []).map(Self.resultado)
+        } catch {
+            Log.logger("registro").error("Falha na busca: \(error.localizedDescription, privacy: .public)")
+            aviso = "Não deu para buscar agora."
+        }
+    }
+
+    public func leuCodigoDeBarras(_ codigo: String) async {
+        switch await porCodigoDeBarras(codigo) {
+        case let .encontrado(alimento):
+            escolheu(alimento)
+        case .naoEncontrado:
+            aviso = "Produto não encontrado. Busque pelo nome."
+        case .semConexao:
+            aviso = "Sem conexão para ler o código. Busque pelo nome."
+        }
+    }
+
+    public func escolheu(_ alimento: Alimento) {
+        selecionado = alimento
+        gramas = 100
+    }
+
+    public func desistiu() {
+        selecionado = nil
+    }
+
+    public var kcalDoSelecionado: Double {
+        (selecionado?.porCemGramas.kcal ?? 0) * Double(gramas) / 100
+    }
+
+    /// "Adicionar ao Almoço · 159 kcal"
+    public var tituloDoBotao: String {
+        "Adicionar ao \(refeicao.titulo) · \(Formatadores.kcal(kcalDoSelecionado)) kcal"
+    }
+
+    public func adicionar() async {
+        guard let selecionado, !salvando else { return }
+        salvando = true
+        defer { salvando = false }
+        do {
+            try await registrarItens(selecionado, gramas: Double(gramas), refeicao: refeicao, dia: dia)
+            concluido = true
+        } catch {
+            Log.logger("registro").error("Falha ao registrar: \(error.localizedDescription, privacy: .public)")
+            aviso = "Não deu para salvar. Tente de novo."
+        }
+    }
+
+    private static func resultado(_ alimento: Alimento) -> Resultado {
+        Resultado(
+            alimento: alimento,
+            nome: alimento.nome,
+            fonte: alimento.fonte == .taco ? "TACO" : alimento.detalhe,
+            kcal: Formatadores.kcal(alimento.porCemGramas.kcal)
+        )
+    }
+}

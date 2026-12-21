@@ -1,26 +1,236 @@
 import DesignSystem
+import Domain
 import SwiftUI
 
-/// Sheet de registro: texto, foto, busca e presets. Todo resultado da IA passa por revisão.
+/// Sheet de registro. Nesta fase: Busca (TACO + produtos + código de barras). Texto e Foto chegam com a IA.
 public struct RegistroView: View {
+    @State private var viewModel: RegistroViewModel
+    @State private var lendoCodigo = false
+    @FocusState private var buscaFocada: Bool
     @Environment(\.dismiss) private var dismiss
 
-    public init() {}
+    public init(viewModel: RegistroViewModel) {
+        _viewModel = State(initialValue: viewModel)
+    }
 
     public var body: some View {
         NavigationStack {
-            ContentUnavailableView("Registro chega na Fase 3", systemImage: "fork.knife")
-                .navigationTitle("Registrar")
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Fechar") { dismiss() }
-                    }
+            VStack(spacing: Spacing.s4) {
+                SegmentedPills(RegistroViewModel.Modo.allCases.map { ($0, $0.titulo) }, selecao: $viewModel.modo)
+                    .padding(.horizontal, Spacing.s4)
+                conteudo
+            }
+            .padding(.top, Spacing.s2)
+            .background(Color.fit7.bgElevated)
+            .toolbar {
+                ToolbarItem(placement: .principal) { seletorDeRefeicao }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Fechar") { dismiss() }
                 }
+            }
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .safeAreaInset(edge: .bottom) { painelDoSelecionado }
+        }
+        .presentationDetents([.large])
+        .onChange(of: viewModel.concluido) { _, concluido in
+            if concluido { dismiss() }
+        }
+        .sensoryFeedback(.success, trigger: viewModel.concluido)
+        #if os(iOS)
+        .sheet(isPresented: $lendoCodigo) { leitor }
+        #endif
+    }
+
+    @ViewBuilder private var conteudo: some View {
+        switch viewModel.modo {
+        case .busca:
+            busca
+        case .texto, .foto:
+            ContentUnavailableView("Chega com a IA, na Fase 4", systemImage: "sparkles")
+                .frame(maxHeight: .infinity)
+        case .presets:
+            ContentUnavailableView("Presets chegam no próximo passo", systemImage: "bolt")
+                .frame(maxHeight: .infinity)
         }
     }
+
+    private var busca: some View {
+        VStack(alignment: .leading, spacing: Spacing.s3) {
+            campoDeBusca
+                .padding(.horizontal, Spacing.s4)
+            if let aviso = viewModel.aviso {
+                StatusBadge(aviso, icone: "exclamationmark.triangle", tipo: .atencao)
+                    .padding(.horizontal, Spacing.s4)
+            } else if viewModel.produtosIndisponiveis {
+                StatusBadge("Sem conexão: só a TACO", icone: "wifi.slash", tipo: .neutro)
+                    .padding(.horizontal, Spacing.s4)
+            }
+            List(viewModel.resultados) { resultado in
+                Button { viewModel.escolheu(resultado.alimento) } label: {
+                    linha(resultado)
+                }
+                .listRowBackground(
+                    viewModel.selecionado?.id == resultado.id ? Color.fit7.bgFillPressed : Color.fit7.bgElevated
+                )
+            }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+        }
+        .task(id: viewModel.termo) {
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+            await viewModel.buscar()
+        }
+        .onAppear { buscaFocada = true }
+    }
+
+    private var campoDeBusca: some View {
+        HStack(spacing: Spacing.s2) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(Color.fit7.textSecondary)
+            TextField("Buscar alimento", text: $viewModel.termo)
+                .focused($buscaFocada)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+            #if os(iOS)
+            if LeitorDeCodigoDeBarras.disponivel {
+                Button { lendoCodigo = true } label: {
+                    Image(systemName: "barcode.viewfinder")
+                        .frame(width: Metrics.touchMin, height: Metrics.touchMin)
+                }
+                .accessibilityLabel("Ler código de barras")
+            }
+            #endif
+        }
+        .font(Font.fit7.body)
+        .foregroundStyle(Color.fit7.textPrimary)
+        .padding(.leading, Spacing.s3)
+        .frame(minHeight: Metrics.touchMin)
+        .background(Color.fit7.bgFill, in: .rect(cornerRadius: Radius.md, style: .continuous))
+    }
+
+    private func linha(_ resultado: RegistroViewModel.Resultado) -> some View {
+        HStack(spacing: Spacing.s3) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(resultado.nome)
+                    .font(Font.fit7.callout)
+                    .foregroundStyle(Color.fit7.textPrimary)
+                    .lineLimit(2)
+                Text(resultado.fonte)
+                    .font(Font.fit7.caption)
+                    .foregroundStyle(Color.fit7.textSecondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: Spacing.s2)
+            Text("\(resultado.kcal) kcal")
+                .font(Font.fit7.subheadline)
+                .monospacedDigit()
+                .foregroundStyle(Color.fit7.textSecondary)
+        }
+        .frame(minHeight: Metrics.touchMin)
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("100 gramas. Toque para escolher a quantidade.")
+    }
+
+    @ViewBuilder private var painelDoSelecionado: some View {
+        if let alimento = viewModel.selecionado {
+            VStack(alignment: .leading, spacing: Spacing.s3) {
+                HStack {
+                    Text(alimento.nome)
+                        .font(Font.fit7.headline)
+                        .foregroundStyle(Color.fit7.textPrimary)
+                        .lineLimit(2)
+                    Spacer()
+                    Button("Trocar") { viewModel.desistiu() }
+                        .font(Font.fit7.subheadline)
+                }
+                GramStepper(valor: $viewModel.gramas, aoZerar: { viewModel.desistiu() })
+                Button(viewModel.tituloDoBotao) {
+                    Task { await viewModel.adicionar() }
+                }
+                .buttonStyle(.fit7Primario)
+                .disabled(viewModel.salvando)
+            }
+            .padding(Spacing.s4)
+            .background(Color.fit7.bgSurface)
+            .overlay(alignment: .top) {
+                Rectangle().fill(Color.fit7.borderHairline).frame(height: Metrics.hairline)
+            }
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
+    }
+
+    private var seletorDeRefeicao: some View {
+        Menu {
+            Picker("Refeição", selection: $viewModel.refeicao) {
+                ForEach(Refeicao.allCases, id: \.self) { refeicao in
+                    Text(refeicao.titulo).tag(refeicao)
+                }
+            }
+        } label: {
+            HStack(spacing: Spacing.s1) {
+                Text(viewModel.refeicao.titulo)
+                Image(systemName: "chevron.down").imageScale(.small)
+            }
+            .font(Font.fit7.headline)
+            .foregroundStyle(Color.fit7.textPrimary)
+        }
+        .accessibilityLabel("Refeição: \(viewModel.refeicao.titulo)")
+    }
+
+    #if os(iOS)
+    private var leitor: some View {
+        LeitorDeCodigoDeBarras { codigo in
+            lendoCodigo = false
+            Task { await viewModel.leuCodigoDeBarras(codigo) }
+        }
+        .ignoresSafeArea()
+    }
+    #endif
+}
+
+#if DEBUG
+private struct BaseDeExemplo: AlimentoRepository {
+    let alimentos = [
+        Alimento(
+            id: "taco:410",
+            fonte: .taco,
+            nome: "Frango, peito, sem pele, grelhado",
+            detalhe: "Carnes",
+            porCemGramas: Nutrientes(kcal: 159, proteina: 32, carboidrato: 0, gordura: 2.5)
+        ),
+        Alimento(
+            id: "taco:409",
+            fonte: .taco,
+            nome: "Frango, peito, sem pele, cozido",
+            detalhe: "Carnes",
+            porCemGramas: Nutrientes(kcal: 163, proteina: 31.5, carboidrato: 0, gordura: 3.2)
+        ),
+    ]
+
+    func buscar(_: String, limite _: Int) async throws -> [Alimento] { alimentos }
+    func alimento(id: Alimento.ID) async throws -> Alimento? { alimentos.first { $0.id == id } }
+}
+
+private actor SemRegistro: RegistroRepository {
+    func itens(de _: Date, ate _: Date) async throws -> [ItemRegistrado] { [] }
+    func salvar(_: [ItemRegistrado]) async throws {}
+    func remover(id _: ItemRegistrado.ID) async throws {}
 }
 
 #Preview {
-    RegistroView()
+    let viewModel = RegistroViewModel(
+        dia: Date(),
+        refeicao: .almoco,
+        buscarAlimentos: BuscarAlimentos(base: BaseDeExemplo(), produtos: nil),
+        porCodigoDeBarras: BuscarPorCodigoDeBarras(produtos: nil),
+        registrarItens: RegistrarItens(registros: SemRegistro())
+    )
+    viewModel.termo = "frango"
+    return RegistroView(viewModel: viewModel)
         .preferredColorScheme(.dark)
 }
+#endif
