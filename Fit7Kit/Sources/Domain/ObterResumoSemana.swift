@@ -1,28 +1,46 @@
 import Foundation
 
-/// Busca a semana no repositório e calcula o resumo. É o que a tela Semana chama.
+/// Busca a semana atual e calcula o resumo. É o que a tela Semana chama.
 public struct ObterResumoSemana: Sendable {
-    private let repositorio: any RegistroRepository
-    private let agora: @Sendable () -> Date
+    private let registros: any RegistroRepository
+    private let metas: any MetasRepository
+    private let gasto: (any GastoEnergeticoProvider)?
+    private let relogio: any Relogio
     private let calcular = CalcularResumoSemana()
 
-    public init(repositorio: any RegistroRepository, agora: @escaping @Sendable () -> Date = { Date() }) {
-        self.repositorio = repositorio
-        self.agora = agora
+    public init(
+        registros: any RegistroRepository,
+        metas: any MetasRepository,
+        gasto: (any GastoEnergeticoProvider)? = nil,
+        relogio: any Relogio = RelogioDoSistema()
+    ) {
+        self.registros = registros
+        self.metas = metas
+        self.gasto = gasto
+        self.relogio = relogio
     }
 
     public func callAsFunction() async throws -> ResumoSemana {
-        let hoje = agora()
-        let metas = try await repositorio.metas()
-        let dias = try await repositorio.dias(daSemanaQueContem: hoje, inicioSemana: metas.inicioSemana)
-
+        let agora = relogio.agora
         let calendario = Calendar.current
-        let inicioDeHoje = calendario.startOfDay(for: hoje)
-        let fechados = dias
-            .filter { calendario.startOfDay(for: $0.data) < inicioDeHoje }
-            .sorted { $0.data < $1.data }
-        let diaDeHoje = dias.first { calendario.isDate($0.data, inSameDayAs: hoje) } ?? Dia(data: hoje, consumo: 0)
+        let metasAtuais = try await metas.metas()
+        let semana = Semana.intervalo(contendo: agora, inicioSemana: metasAtuais.inicioSemana, calendario: calendario)
 
-        return calcular(metas: metas, diasFechados: fechados, hoje: diaDeHoje)
+        let itens = try await registros.itens(de: semana.start, ate: semana.end)
+        let gastos = try await gasto?.gasto(de: semana.start, ate: agora) ?? []
+        let dias = Semana.dias(itens: itens, gastos: gastos, calendario: calendario)
+
+        // Todo dia da semana antes de hoje é fechado, mesmo sem registro (conta como 0).
+        let hoje = calendario.startOfDay(for: agora)
+        var fechados: [Dia] = []
+        var cursor = calendario.startOfDay(for: semana.start)
+        while cursor < hoje {
+            fechados.append(dias[cursor] ?? Dia(data: cursor, consumo: 0))
+            guard let proximo = calendario.date(byAdding: .day, value: 1, to: cursor) else { break }
+            cursor = proximo
+        }
+        let diaDeHoje = dias[hoje] ?? Dia(data: hoje, consumo: 0)
+
+        return calcular(metas: metasAtuais, diasFechados: fechados, hoje: diaDeHoje)
     }
 }

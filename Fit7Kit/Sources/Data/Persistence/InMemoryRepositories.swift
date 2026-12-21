@@ -1,0 +1,29 @@
+import Domain
+import Foundation
+
+/// Dublê em memória para testes e previews do app.
+public actor InMemoryRegistroRepository: RegistroRepository, MetasRepository {
+    private var guardados: [ItemRegistrado.ID: ItemRegistrado] = [:]
+    private var metasAtuais: Metas
+
+    public init(itens: [ItemRegistrado] = [], metas: Metas = Metas(metaDiaria: 1850)) {
+        guardados = Dictionary(uniqueKeysWithValues: itens.map { ($0.id, $0) })
+        metasAtuais = metas
+    }
+
+    public func itens(de inicio: Date, ate fim: Date) async throws -> [ItemRegistrado] {
+        guardados.values.filter { $0.data >= inicio && $0.data < fim }.sorted { $0.data < $1.data }
+    }
+
+    public func salvar(_ itens: [ItemRegistrado]) async throws {
+        for item in itens { guardados[item.id] = item }
+    }
+
+    public func remover(id: ItemRegistrado.ID) async throws {
+        guardados[id] = nil
+    }
+
+    public func metas() async throws -> Metas { metasAtuais }
+
+    public func salvar(_ metas: Metas) async throws { metasAtuais = metas }
+}
