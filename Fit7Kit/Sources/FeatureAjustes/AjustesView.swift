@@ -1,18 +1,28 @@
 import DesignSystem
 import Domain
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Ajustes enxuto: metas, presets e integrações ("menos é mais").
 public struct AjustesView: View {
     private let presets: PresetsViewModel
     private let escolherAlimento: EscolherAlimento
     private let conectarSaude: ConectarSaude
+    private let importarDaNutri: (URL) -> Void
     @State private var saudeConectada = false
+    @State private var escolhendoArquivo = false
 
-    public init(presets: PresetsViewModel, escolherAlimento: EscolherAlimento, conectarSaude: ConectarSaude) {
+    /// - Parameter importarDaNutri: recebe o PDF ou a foto escolhida em Nutricionista; o app abre a importação.
+    public init(
+        presets: PresetsViewModel,
+        escolherAlimento: EscolherAlimento,
+        conectarSaude: ConectarSaude,
+        importarDaNutri: @escaping (URL) -> Void = { _ in }
+    ) {
         self.presets = presets
         self.escolherAlimento = escolherAlimento
         self.conectarSaude = conectarSaude
+        self.importarDaNutri = importarDaNutri
     }
 
     public var body: some View {
@@ -27,7 +37,9 @@ public struct AjustesView: View {
                 }
                 .listRowBackground(Color.fit7.bgSurface)
                 Section {
-                    LabeledContent("Nutricionista", value: "—")
+                    LabeledContent("Nutricionista") {
+                        Button("Importar PDF") { escolhendoArquivo = true }
+                    }
                     linhaDoSaude
                 }
                 .listRowBackground(Color.fit7.bgSurface)
@@ -35,6 +47,9 @@ public struct AjustesView: View {
             .scrollContentBackground(.hidden)
             .background(Color.fit7.bgBase)
             .navigationTitle("Ajustes")
+            .fileImporter(isPresented: $escolhendoArquivo, allowedContentTypes: [.pdf, .image]) { resultado in
+                if case let .success(url) = resultado { importarDaNutri(url) }
+            }
         }
     }
 

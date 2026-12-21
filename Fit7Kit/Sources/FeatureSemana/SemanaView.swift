@@ -41,6 +41,7 @@ public struct SemanaView: View {
                 if let macros = tela.macros {
                     SurfaceCard("Macros · média por dia") { MacroBar(macros) }
                 }
+                if let evolucao = viewModel.evolucao { self.evolucao(evolucao) }
             }
         }
     }
@@ -112,6 +113,19 @@ public struct SemanaView: View {
                         .buttonStyle(.fit7Secundario)
                     }
                 }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private extension SemanaView {
+    func evolucao(_ tela: EvolucaoTela) -> some View {
+        NavigationLink {
+            EvolucaoView(tela: tela)
+        } label: {
+            SurfaceCard("Evolução") {
+                KPIValue(tela.resumo, rotulo: tela.rotuloDoResumo, tamanho: .large)
             }
         }
         .buttonStyle(.plain)

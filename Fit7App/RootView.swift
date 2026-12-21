@@ -62,7 +62,8 @@ struct RootView: View {
                 escolherAlimento: EscolherAlimento { aoEscolher in
                     escolha = PedidoDeEscolha(aoEscolher: aoEscolher)
                 },
-                conectarSaude: container.conectarSaude
+                conectarSaude: container.conectarSaude,
+                importarDaNutri: { arquivoImportado = ArquivoImportado(url: $0) }
             )
             .tabItem { Label("Ajustes", systemImage: "gearshape") }
             .tag(Aba.ajustes)
@@ -79,7 +80,9 @@ struct RootView: View {
         }
         .task { await container.prepararBase() }
         .sheet(item: $arquivoImportado) { arquivo in
-            ImportacaoView(arquivo: arquivo.url)
+            ImportacaoView(viewModel: container.importacaoViewModel(arquivo: arquivo.url)) {
+                recarregarDepoisDaImportacao()
+            }
         }
         .onOpenURL { url in
             arquivoImportado = ArquivoImportado(url: url)
@@ -88,5 +91,14 @@ struct RootView: View {
 
     private func recarregarDiario() {
         Task { await diario.recarregar() }
+    }
+
+    /// Presets, meta e avaliações novos aparecem no Diário, na Semana e em Ajustes › Presets.
+    private func recarregarDepoisDaImportacao() {
+        Task {
+            await diario.recarregar()
+            await semana.carregar()
+            await presets.aoAparecer()
+        }
     }
 }
