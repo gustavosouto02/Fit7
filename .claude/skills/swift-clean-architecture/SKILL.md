@@ -83,5 +83,5 @@ public final class DiarioViewModel {
 
 - [ ] A dependência aponta para dentro?
 - [ ] A regra nova tem teste no `Domain`?
-- [ ] O ViewModel tem teste de cada estado com dublês?
+- [ ] Se o ViewModel tem lógica própria (não só repassa estado), ela tem teste?
 - [ ] Nenhum DTO/`@Model` atravessou a fronteira do `Data`?

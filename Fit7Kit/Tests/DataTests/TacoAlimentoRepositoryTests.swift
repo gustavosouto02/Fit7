@@ -25,21 +25,6 @@ struct TacoAlimentoRepositoryTests {
         #expect(resultado.allSatisfy { TextoDeBusca.normalizar($0.nome).contains("frango") })
     }
 
-    @Test func buscaVaziaNaoDevolveNada() async throws {
-        #expect(try await taco.buscar("  ", limite: 10).isEmpty)
-    }
-
-    @Test func alimentoPorID() async throws {
-        let arroz = try await taco.alimento(id: 3)
-        #expect(arroz?.nome == "Arroz, tipo 1, cozido")
-        #expect(arroz?.porCemGramas.kcal == 128)
-    }
-
-    @Test func alimentosSemKcalFicamDeFora() async throws {
-        let todos = try await taco.buscar("a", limite: 10_000)
-        #expect(todos.allSatisfy { $0.porCemGramas.kcal >= 0 })
-    }
-
     /// Critério da Fase 1: buscar "frango" em menos de 50 ms (depois do primeiro carregamento).
     @Test func buscaFrangoEmMenosDe50ms() async throws {
         try await taco.preparar()

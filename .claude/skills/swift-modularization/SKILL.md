@@ -9,7 +9,7 @@ description: Modularização do Fit7 com Swift Package Manager — targets, Pack
 
 ```
 Fit7/
-├── Fit7.xcodeproj            # só: app, widget, UI tests
+├── Fit7.xcodeproj            # só: app e widget
 ├── Fit7App/                  # @main, AppContainer, rotas, Info.plist (CFBundleDocumentTypes)
 ├── Fit7Widget/
 └── Fit7Kit/
@@ -26,9 +26,8 @@ Fit7/
     │   ├── FeatureImportacao/
     │   └── FeatureAjustes/
     └── Tests/
-        ├── DomainTests/  DataTests/  InfrastructureTests/
-        ├── DesignSystemTests/   (snapshots)
-        └── Feature*Tests/
+        ├── DomainTests/   # regras e contas
+        └── DataTests/     # persistência, TACO, mapeadores de fontes externas
 ```
 
 ## Package.swift (forma de referência)
@@ -46,9 +45,6 @@ let package = Package(
     products: [
         .library(name: "Fit7Kit", targets: ["FeatureDiario", "FeatureSemana", "FeatureRegistro", "FeatureImportacao", "FeatureAjustes", "Data", "Infrastructure"]),
     ],
-    dependencies: [
-        .package(url: "https://github.com/pointfreeco/swift-snapshot-testing", from: "1.17.0"),
-    ],
     targets: [
         .target(name: "Core", swiftSettings: swiftSettings),
         .target(name: "Domain", swiftSettings: swiftSettings),
@@ -58,7 +54,7 @@ let package = Package(
         .target(name: "FeatureDiario", dependencies: ["Domain", "DesignSystem", "Core"], swiftSettings: swiftSettings),
         // … demais features com as mesmas dependências
         .testTarget(name: "DomainTests", dependencies: ["Domain"]),
-        .testTarget(name: "DesignSystemTests", dependencies: ["DesignSystem", .product(name: "SnapshotTesting", package: "swift-snapshot-testing")]),
+        .testTarget(name: "DataTests", dependencies: ["Data", "Domain"]),
     ]
 )
 ```
@@ -74,13 +70,13 @@ A matriz de dependências do AGENTS.md é a lei. Se um import novo quebrar a mat
 ## Criar um módulo novo
 
 1. Só se ele tiver uma responsabilidade que não cabe nos existentes (ex.: `FeatureEvolucao` se Semana crescer demais).
-2. Pasta em `Sources/`, target no `Package.swift` com dependências da matriz, target de teste.
+2. Pasta em `Sources/` e target no `Package.swift` com dependências da matriz. Target de teste só se houver algo que passe na política de testes.
 3. Atualize a tabela de módulos do AGENTS.md e do plano.
 4. Rode `swift build` e confira que nenhuma feature passou a importar `Data`.
 
 ## Dependências externas
 
-- Mínimas. Hoje: só `swift-snapshot-testing` (testes).
+- Mínimas. Hoje: nenhuma.
 - Antes de adicionar: existe API da Apple que resolve? (Charts, SwiftData, Observation, Swift Testing, Speech, VisionKit…)
 - Nunca em `Domain`.
 
