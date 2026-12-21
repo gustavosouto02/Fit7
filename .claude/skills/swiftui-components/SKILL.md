@@ -73,5 +73,5 @@ public struct KPIValue: View {
 
 ## Previews (sem testes de UI)
 
-- Todo componente: `#Preview` com os estados principais em dark, light e `.accessibility3`.
+- Todo componente: `#Preview` com os estados principais dentro de `PreviewTemas` (escuro normal e `.accessibility3`). Não existe tema claro.
 - Componentes não têm teste de snapshot nem de UI (política de testes do AGENTS.md). A lógica que vale testar mora no `Domain` ou no ViewModel.

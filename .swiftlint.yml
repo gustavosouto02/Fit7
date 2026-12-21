@@ -4,6 +4,7 @@ included:
   - Fit7Kit/Tests
 excluded:
   - Fit7Kit/.build
+  - Fit7Kit/Sources/DesignSystem/Tokens.swift # gerado por scripts/gerar_tokens.py
 
 disabled_rules:
   - trailing_comma # o SwiftFormat cuida das vírgulas finais

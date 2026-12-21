@@ -14,9 +14,9 @@ public struct SemanaView: View {
         NavigationStack {
             ScrollView {
                 conteudo
-                    .padding(Fit7Espaco.m)
+                    .padding(Spacing.s4)
             }
-            .background(Fit7Cor.fundo)
+            .background(Color.fit7.bgBase)
             .navigationTitle("Semana")
         }
         .task { await viewModel.carregar() }
@@ -31,15 +31,15 @@ public struct SemanaView: View {
         case .erro:
             ContentUnavailableView("Não deu para carregar a semana", systemImage: "exclamationmark.triangle")
         case let .pronto(resumo):
-            VStack(spacing: Fit7Espaco.m) {
+            VStack(spacing: Spacing.s4) {
                 SurfaceCard {
-                    KPIValue("Média disponível hoje", valor: Formatadores.kcal(resumo.metaDeHoje), unidade: "kcal")
+                    KPIValue(Formatadores.kcal(resumo.metaDeHoje), unidade: "kcal", rotulo: "Média disponível hoje")
                 }
                 SurfaceCard {
-                    KPIValue("Saldo da semana", valor: Formatadores.kcal(resumo.saldoRestante), unidade: "kcal", cor: cor(resumo.status))
+                    KPIValue(Formatadores.kcal(resumo.saldoRestante), unidade: "kcal", rotulo: "Saldo da semana", cor: cor(resumo.status))
                 }
                 SurfaceCard {
-                    KPIValue("Gordura estimada", valor: Formatadores.kg(resumo.gorduraEstimadaKg), unidade: "kg", cor: Fit7Cor.positivo)
+                    KPIValue(Formatadores.kg(resumo.gorduraEstimadaKg), unidade: "kg", rotulo: "Gordura estimada", cor: Color.fit7.positive)
                 }
             }
         }
@@ -47,9 +47,9 @@ public struct SemanaView: View {
 
     private func cor(_ status: StatusSemana) -> Color {
         switch status {
-        case .dentro: Fit7Cor.positivo
-        case .atencao: Fit7Cor.atencao
-        case .acima: Fit7Cor.negativo
+        case .dentro: Color.fit7.positive
+        case .atencao: Color.fit7.warning
+        case .acima: Color.fit7.negative
         }
     }
 }

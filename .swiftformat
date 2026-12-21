@@ -6,3 +6,4 @@
 --self remove
 --ifdef no-indent
 --decimalgrouping 3,5
+--exclude Fit7Kit/Sources/DesignSystem/Tokens.swift
