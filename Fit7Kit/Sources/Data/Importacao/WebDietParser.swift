@@ -233,13 +233,15 @@ enum WebDietParser {
 
     // MARK: - Evolução
 
-    private static let rotulos: [(chave: WritableKeyPath<ColunaDeAvaliacao, Double?>, prefixo: String)] = [
-        (\.peso, "Peso atual"),
-        (\.gordura, "Percentual de Gordura"),
-        (\.massaGorda, "Massa de gordura"),
-        (\.massaMagra, "Massa livre de gordura"),
-        (\.cintura, "Circunferência da Cintura"),
-    ]
+    private static var rotulos: [(chave: WritableKeyPath<ColunaDeAvaliacao, Double?>, prefixo: String)] {
+        [
+            (\.peso, "Peso atual"),
+            (\.gordura, "Percentual de Gordura"),
+            (\.massaGorda, "Massa de gordura"),
+            (\.massaMagra, "Massa livre de gordura"),
+            (\.cintura, "Circunferência da Cintura"),
+        ]
+    }
 
     private struct ColunaDeAvaliacao {
         var peso: Double?
