@@ -12,26 +12,26 @@ public struct DiarioView: View {
     public var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: Fit7Espaco.m) {
+                VStack(spacing: Spacing.s4) {
                     SurfaceCard {
-                        KPIValue("Restam hoje", valor: "—", unidade: "kcal")
+                        KPIValue("—", unidade: "kcal", rotulo: "Restam hoje")
                     }
                 }
-                .padding(Fit7Espaco.m)
+                .padding(Spacing.s4)
             }
-            .background(Fit7Cor.fundo)
+            .background(Color.fit7.bgBase)
             .navigationTitle("Diário")
         }
         .overlay(alignment: .bottomTrailing) {
             Button(action: aoAdicionar) {
                 Image(systemName: "plus")
                     .font(.title2.weight(.semibold))
-                    .frame(width: 56, height: 56)
-                    .foregroundStyle(Fit7Cor.fundo)
-                    .background(Fit7Cor.textoPrimario, in: .circle)
+                    .frame(width: Metrics.fabSize, height: Metrics.fabSize)
+                    .foregroundStyle(Color.fit7.textOnInverse)
+                    .background(Color.fit7.inverseBg, in: .circle)
             }
             .accessibilityLabel("Registrar refeição")
-            .padding(Fit7Espaco.m)
+            .padding(Spacing.s4)
         }
     }
 }

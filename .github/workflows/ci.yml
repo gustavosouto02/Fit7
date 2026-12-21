@@ -40,6 +40,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Instalar
         run: brew install swiftlint swiftformat
+      - name: Tokens em dia com design/tokens.json
+        run: |
+          python3 scripts/gerar_tokens.py
+          git diff --exit-code -- Fit7Kit/Sources/DesignSystem/Tokens.swift
       - name: SwiftFormat
         run: swiftformat . --lint
       - name: SwiftLint

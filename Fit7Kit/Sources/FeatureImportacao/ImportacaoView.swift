@@ -29,4 +29,5 @@ public struct ImportacaoView: View {
 
 #Preview {
     ImportacaoView(arquivo: URL(filePath: "/tmp/planejamento.pdf"))
+        .preferredColorScheme(.dark)
 }

@@ -22,4 +22,5 @@ public struct RegistroView: View {
 
 #Preview {
     RegistroView()
+        .preferredColorScheme(.dark)
 }

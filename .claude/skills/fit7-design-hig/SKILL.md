@@ -1,6 +1,6 @@
 ---
 name: fit7-design-hig
-description: Regras visuais e de interação do Fit7 (Apple HIG, dark first, menos é mais). Use ao criar ou alterar qualquer tela, componente, cor, tipografia, espaçamento, animação ou texto de interface.
+description: Regras visuais e de interação do Fit7 (Apple HIG, só tema escuro, menos é mais). Use ao criar ou alterar qualquer tela, componente, cor, tipografia, espaçamento, animação ou texto de interface.
 ---
 
 # Design do Fit7 — Apple HIG + "menos é mais"
@@ -33,24 +33,26 @@ Antes de adicionar qualquer elemento, pergunte: "se eu tirar isto, o usuário pe
 
 ## Cores (tokens — nunca hex no código de tela)
 
-| Token | Dark | Light | Uso |
-|---|---|---|---|
-| `bgBase` | #000000 | #F2F2F7 | fundo |
-| `bgSurface` | #161618 | #FFFFFF | cards, com borda `borderHairline` 1 pt |
-| `bgElevated` | #1C1C1E | #FFFFFF | sheets |
-| `bgFill` | #2C2C2E | #E5E5EA | controles, chips, trilhos |
-| `textPrimary` | #FFFFFF | #000000 | números, títulos |
-| `textSecondary` | #8E8E93 | #6C6C70 | rótulos e unidades (não usar sobre `bgFill`) |
-| `textTertiary` | #636366 | #8E8E93 | só ícone inativo/desabilitado, nunca informação |
-| `positive` | #30D158 | #1F7A35 | dentro da meta, déficit, sync |
-| `warning` | #FF9F0A | #A85400 | atenção, item estimado |
-| `negative` | #FF453A | #B8001C | orçamento semanal estourado, destrutivo |
-| `macroProtein` / `macroCarb` / `macroFat` | #64D2FF / #FFD426 / #DA8FFF | #0071A4 / #946200 / #8944AB | P / C / G, sempre com a letra |
-| `inverseBg` | #FFFFFF | #000000 | CTA primário e segmento ativo |
+O app é **sempre escuro** (`UIUserInterfaceStyle = Dark`). O `tokens.json` ainda guarda valores claros, mas o código ignora; não crie nada para tema claro.
+
+| Token | Cor | Uso |
+|---|---|---|
+| `bgBase` | #000000 | fundo |
+| `bgSurface` | #161618 | cards, com borda `borderHairline` 1 pt |
+| `bgElevated` | #1C1C1E | sheets |
+| `bgFill` | #2C2C2E | controles, chips, trilhos |
+| `textPrimary` | #FFFFFF | números, títulos |
+| `textSecondary` | #8E8E93 | rótulos e unidades (não usar sobre `bgFill`) |
+| `textTertiary` | #636366 | só ícone inativo/desabilitado, nunca informação |
+| `positive` | #30D158 | dentro da meta, déficit, sync |
+| `warning` | #FF9F0A | atenção, item estimado |
+| `negative` | #FF453A | orçamento semanal estourado, destrutivo |
+| `macroProtein` / `macroCarb` / `macroFat` | #64D2FF / #FFD426 / #DA8FFF | P / C / G, sempre com a letra |
+| `inverseBg` | #FFFFFF | CTA primário e segmento ativo |
 
 - Vermelho é só para o **orçamento semanal** estourado. Um dia acima da meta é laranja na barra daquele dia, nunca vermelho no app.
 - Status nunca depende só de cor: sempre palavra ou SF Symbol junto.
-- Texto ≥ 4.5:1 em ambos os temas.
+- Texto ≥ 4.5:1 sobre o fundo escuro.
 
 ## Tipografia
 
@@ -78,7 +80,7 @@ Antes de adicionar qualquer elemento, pergunte: "se eu tirar isto, o usuário pe
 - `accessibilityLabel` em frase para KPIs ("Média da semana: 1.837 quilocalorias por dia, dentro da meta").
 - Gráficos com `AXChartDescriptorRepresentable`.
 - Dynamic Type até AX3: cards empilham com `ViewThatFits`.
-- Preview em dark, light e `.dynamicTypeSize(.accessibility3)`.
+- Dynamic Type vai até `xxxLarge` (`DynamicTypeSize.fit7Maximo`, aplicado na raiz com `.limiteDeTextoFit7()`). Preview com `PreviewTemas` (normal e no máximo).
 
 ## Voz do texto
 
@@ -88,6 +90,6 @@ Curta, numérica, sem julgamento, sem exclamação, sem emoji. "Restam 740", nã
 
 - [ ] Só tokens e componentes do `DesignSystem`
 - [ ] Nenhum elemento sobrando (passou no teste do "se eu tirar")
-- [ ] Previews: dark, light, AX3, estado vazio, carregando, erro
+- [ ] Previews: normal, texto no máximo (xxxLarge), estado vazio, carregando, erro
 - [ ] VoiceOver lê cada número com contexto
 - [ ] Alvos ≥ 44 pt

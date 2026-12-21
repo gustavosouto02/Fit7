@@ -66,8 +66,9 @@ Rode `swift test` antes de dizer que terminou.
 3. Kcal e macros vêm da TACO (ou Open Food Facts). A IA só sugere alimento e gramas.
 4. Todo resultado da IA (texto, foto, voz, PDF) passa por revisão antes de gravar.
 5. Navegação: abas Diário (inicial) · Semana · Ajustes. O + flutuante existe só no Diário.
-6. "Menos é mais": um número principal por card, detalhe um toque adiante, sem rodapé explicativo.
-7. Nenhum dado do usuário sai do aparelho, exceto o texto/imagem enviado ao proxy para análise (que não guarda nada).
+6. O app é **sempre escuro**. Não existe tema claro: nada de código, preview ou ajuste para ele.
+7. "Menos é mais": um número principal por card, detalhe um toque adiante, sem rodapé explicativo.
+8. Nenhum dado do usuário sai do aparelho, exceto o texto/imagem enviado ao proxy para análise (que não guarda nada).
 
 As fórmulas completas estão na skill `fit7-domain-rules`.
 
@@ -88,7 +89,7 @@ As fórmulas completas estão na skill `fit7-domain-rules`.
 1. Leia a skill da área antes de escrever código.
 2. Mudança de regra de produto ou de arquitetura: pare e pergunte.
 3. Regra de produto nova ou alterada: escreva o teste junto, com os números do design.
-4. Toda tela nova: preview com dados falsos em dark, light e Dynamic Type grande.
+4. Toda tela nova: preview com dados falsos (`PreviewTemas`: tamanho normal e o máximo do app). O Dynamic Type vai até `xxxLarge` (`.limiteDeTextoFit7()` na raiz); tamanhos de acessibilidade não passam disso.
 5. Commits em Conventional Commits, em português: `feat(diario): repetir refeição de ontem`.
 
 ## Política de testes
@@ -104,7 +105,7 @@ Poucos testes, todos com valor. Antes de escrever um, responda: **que bug real e
 
 **Não teste:**
 - Init, getter, soma, `switch` que só devolve um valor, código que repete a implementação.
-- UI: nada de XCUITest nem snapshot de componente. Tela se valida no preview (dark, light, Dynamic Type grande).
+- UI: nada de XCUITest nem snapshot de componente. Tela se valida no preview (tamanho normal e o máximo do app).
 - ViewModel que só repassa estado, comportamento do SwiftUI/SwiftData/Foundation.
 
 Prefira um teste com o caso real a vários casos sintéticos. Teste que ninguém consegue explicar o motivo é apagado.
