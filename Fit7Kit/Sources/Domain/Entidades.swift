@@ -9,12 +9,21 @@ public struct Dia: Sendable, Equatable, Identifiable {
     public var basal: Double
     /// Gasto ativo (HealthKit `activeEnergyBurned`). Nunca aumenta a meta.
     public var ativo: Double
+    /// `false` quando o usuário não registrou nada no dia. Dia sem registro é neutro:
+    /// fica fora da média e do déficit, e conta como a meta no orçamento.
+    public var registrado: Bool
 
-    public init(data: Date, consumo: Double, basal: Double = 0, ativo: Double = 0) {
+    public init(data: Date, consumo: Double, basal: Double = 0, ativo: Double = 0, registrado: Bool = true) {
         self.data = data
         self.consumo = consumo
         self.basal = basal
         self.ativo = ativo
+        self.registrado = registrado
+    }
+
+    /// Dia sem nenhum item registrado.
+    public static func semRegistro(_ data: Date) -> Dia {
+        Dia(data: data, consumo: 0, registrado: false)
     }
 
     public var gasto: Double { basal + ativo }
@@ -35,7 +44,7 @@ public struct Metas: Sendable, Equatable {
 }
 
 public enum StatusDia: Sendable, Equatable {
-    case dentro, atencao, acima
+    case dentro, atencao, acima, semRegistro
 }
 
 public enum StatusSemana: Sendable, Equatable {

@@ -13,7 +13,7 @@ public enum Semana {
         return DateInterval(start: inicio, duration: 7 * 86_400)
     }
 
-    /// Soma o consumo por dia e junta o gasto do mesmo dia.
+    /// Soma o consumo por dia e junta o gasto do mesmo dia. Só dias com item ficam `registrado`.
     public static func dias(
         itens: [ItemRegistrado],
         gastos: [GastoDiario],
@@ -24,10 +24,11 @@ public enum Semana {
             let chave = calendario.startOfDay(for: item.data)
             dias[chave, default: Dia(data: chave, consumo: 0)].consumo += item.nutrientes.kcal
         }
+        // Gasto sem nenhum item no dia: o dia continua sem registro.
         for gasto in gastos {
             let chave = calendario.startOfDay(for: gasto.data)
-            dias[chave, default: Dia(data: chave, consumo: 0)].basal += gasto.basal
-            dias[chave, default: Dia(data: chave, consumo: 0)].ativo += gasto.ativo
+            dias[chave, default: .semRegistro(chave)].basal += gasto.basal
+            dias[chave, default: .semRegistro(chave)].ativo += gasto.ativo
         }
         return dias
     }

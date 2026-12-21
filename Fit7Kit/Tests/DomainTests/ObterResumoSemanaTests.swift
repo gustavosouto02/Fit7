@@ -66,14 +66,18 @@ struct ObterResumoSemanaTests {
         #expect(resumo.deficitReal == 2498)
     }
 
-    @Test func diaSemRegistroContaComoFechadoComZero() async throws {
-        // Segunda sem nada, terça 1.850; hoje = quarta.
+    @Test func diaSemRegistroENeutro() async throws {
+        // Segunda esquecida (só o Watch registrou gasto), terça 1850; hoje = quarta.
         let registros = Registros([item(1, kcal: 1850)])
-        let obter = ObterResumoSemana(registros: registros, metas: registros, relogio: RelogioFixo(data(2)))
+        let gasto = GastoFixo(gastos: [GastoDiario(data: data(0), basal: 1780, ativo: 500)])
+        let obter = ObterResumoSemana(registros: registros, metas: registros, gasto: gasto, relogio: RelogioFixo(data(2)))
 
         let resumo = try await obter()
 
-        #expect(resumo.mediaAtual == 925)
-        #expect(resumo.metaDeHoje == (12_950 - 1850) / 5)
+        #expect(resumo.diasSemRegistro == 1)
+        #expect(resumo.mediaAtual == 1850)
+        #expect(resumo.metaDeHoje == 1850)
+        #expect(resumo.saldoRestante == 12_950 - 1850 - 1850)
+        #expect(resumo.deficitReal == -1850) // o gasto da segunda não entra sem o consumo dela
     }
 }
