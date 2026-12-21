@@ -32,4 +32,27 @@ public enum Semana {
         }
         return dias
     }
+
+    /// Todo dia da semana antes de `hoje` é fechado; sem registro, ele entra como `.semRegistro` (neutro).
+    public static func fechados(
+        dias: [Date: Dia],
+        semana: DateInterval,
+        hoje: Date,
+        calendario: Calendar = .current
+    ) -> [Dia] {
+        var fechados: [Dia] = []
+        var cursor = calendario.startOfDay(for: semana.start)
+        while cursor < hoje {
+            fechados.append(dias[cursor] ?? .semRegistro(cursor))
+            guard let proximo = calendario.date(byAdding: .day, value: 1, to: cursor) else { break }
+            cursor = proximo
+        }
+        return fechados
+    }
+
+    /// Os 7 dias da semana, do início ao fim.
+    public static func datas(_ semana: DateInterval, calendario: Calendar = .current) -> [Date] {
+        let inicio = calendario.startOfDay(for: semana.start)
+        return (0 ..< 7).compactMap { calendario.date(byAdding: .day, value: $0, to: inicio) }
+    }
 }

@@ -80,4 +80,20 @@ struct ObterResumoSemanaTests {
         #expect(resumo.saldoRestante == 12_950 - 1850 - 1850)
         #expect(resumo.deficitReal == -1850) // o gasto da segunda não entra sem o consumo dela
     }
+
+    /// O Diário de hoje mostra a mesma meta adaptada da tela Semana (canvas: "740 restam · 1.120 de 1.860").
+    @Test func diarioDeHojeUsaAMetaDaSemana() async throws {
+        let registros = Registros([item(0, kcal: 1780), item(1, kcal: 2090), item(2, kcal: 1640), item(3, kcal: 1120)])
+        let obter = ObterDiario(registros: registros, metas: registros, relogio: RelogioFixo(data(3, hora: 18)))
+
+        let quinta = try await obter(dia: data(3))
+        let terca = try await obter(dia: data(1))
+
+        #expect(quinta.meta == 1860)
+        #expect(quinta.restam == 740)
+        #expect(quinta.semana.map(\.situacao) == [
+            .registrado(.dentro), .registrado(.atencao), .registrado(.dentro), .hoje, .futuro, .futuro, .futuro,
+        ])
+        #expect(terca.meta == 1850) // dia passado: a meta diária, não a adaptada
+    }
 }

@@ -30,15 +30,8 @@ public struct ObterResumoSemana: Sendable {
         let gastos = try await gasto?.gasto(de: semana.start, ate: agora) ?? []
         let dias = Semana.dias(itens: itens, gastos: gastos, calendario: calendario)
 
-        // Todo dia da semana antes de hoje é fechado; sem registro, ele é neutro.
         let hoje = calendario.startOfDay(for: agora)
-        var fechados: [Dia] = []
-        var cursor = calendario.startOfDay(for: semana.start)
-        while cursor < hoje {
-            fechados.append(dias[cursor] ?? .semRegistro(cursor))
-            guard let proximo = calendario.date(byAdding: .day, value: 1, to: cursor) else { break }
-            cursor = proximo
-        }
+        let fechados = Semana.fechados(dias: dias, semana: semana, hoje: hoje, calendario: calendario)
         let diaDeHoje = dias[hoje] ?? Dia(data: hoje, consumo: 0)
 
         return calcular(metas: metasAtuais, diasFechados: fechados, hoje: diaDeHoje)

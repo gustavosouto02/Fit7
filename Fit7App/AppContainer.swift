@@ -1,6 +1,7 @@
 import Core
 import Data
 import Domain
+import FeatureDiario
 import FeatureSemana
 import OSLog
 import SwiftData
@@ -25,6 +26,10 @@ final class AppContainer {
             registros = emMemoria
             metas = emMemoria
         }
+    }
+
+    func diarioViewModel() -> DiarioViewModel {
+        DiarioViewModel(obterDiario: ObterDiario(registros: registros, metas: metas))
     }
 
     func semanaViewModel() -> SemanaViewModel {
