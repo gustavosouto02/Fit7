@@ -84,6 +84,9 @@ final class AppContainer {
     }
 
     func semanaViewModel() -> SemanaViewModel {
-        SemanaViewModel(obterResumo: ObterResumoSemana(registros: registros, metas: metas, gasto: saude))
+        SemanaViewModel(
+            obterResumo: ObterResumoSemana(registros: registros, metas: metas, gasto: saude),
+            conectarSaude: conectarSaude
+        )
     }
 }
