@@ -20,7 +20,7 @@ public final class SemanaViewModel {
 
     public func carregar() async {
         do {
-            estado = .pronto(try await obterResumo())
+            estado = try await .pronto(obterResumo())
         } catch {
             estado = .erro
         }

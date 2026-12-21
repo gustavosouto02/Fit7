@@ -57,14 +57,14 @@ public struct SemanaView: View {
 #if DEBUG
 /// Semana do exemplo canônico, só para previews.
 struct RegistroDeExemplo: RegistroRepository {
-    func metas() async throws -> Metas { Metas(metaDiaria: 1_850) }
+    func metas() async throws -> Metas { Metas(metaDiaria: 1850) }
 
-    func dias(daSemanaQueContem data: Date, inicioSemana: Int) async throws -> [Dia] {
+    func dias(daSemanaQueContem data: Date, inicioSemana _: Int) async throws -> [Dia] {
         let calendario = Calendar.current
-        let consumos: [(Int, Double, Double)] = [(-3, 1_780, 780), (-2, 2_090, 640), (-1, 1_640, 910), (0, 1_120, 420)]
+        let consumos: [(Int, Double, Double)] = [(-3, 1780, 780), (-2, 2090, 640), (-1, 1640, 910), (0, 1120, 420)]
         return consumos.compactMap { deslocamento, consumo, ativo in
             calendario.date(byAdding: .day, value: deslocamento, to: data)
-                .map { Dia(data: $0, consumo: consumo, basal: deslocamento == 0 ? 1_038 : 1_780, ativo: ativo) }
+                .map { Dia(data: $0, consumo: consumo, basal: deslocamento == 0 ? 1038 : 1780, ativo: ativo) }
         }
     }
 }
