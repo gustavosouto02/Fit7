@@ -1,6 +1,7 @@
 import Core
 import Data
 import Domain
+import FeatureAjustes
 import FeatureDiario
 import FeatureRegistro
 import FeatureSemana
@@ -13,6 +14,7 @@ import SwiftData
 final class AppContainer {
     private let registros: any RegistroRepository
     private let metas: any MetasRepository
+    private let presets: any PresetRepository
     private let alimentos: TacoAlimentoRepository
     private let produtos: OpenFoodFactsProdutoRepository
 
@@ -23,27 +25,46 @@ final class AppContainer {
             let container = try Fit7Persistencia.container()
             registros = SwiftDataRegistroRepository.criar(container: container)
             metas = SwiftDataMetasRepository.criar(container: container)
+            presets = SwiftDataPresetRepository.criar(container: container)
         } catch {
             // Sem banco não há o que salvar: segue em memória e registra o erro.
             Log.logger("persistencia").error("Falha ao abrir o SwiftData: \(error.localizedDescription, privacy: .public)")
             let emMemoria = InMemoryRegistroRepository()
             registros = emMemoria
             metas = emMemoria
+            presets = InMemoryPresetRepository()
         }
     }
 
     func diarioViewModel() -> DiarioViewModel {
-        DiarioViewModel(obterDiario: ObterDiario(registros: registros, metas: metas))
+        DiarioViewModel(
+            obterDiario: ObterDiario(registros: registros, metas: metas),
+            presets: GerenciarPresets(presets: presets),
+            registrarPreset: RegistrarPreset(registros: registros),
+            editar: EditarDiario(registros: registros)
+        )
     }
 
-    func registroViewModel(dia: Date, refeicao: Refeicao) -> RegistroViewModel {
+    /// - Parameter aoEscolher: com ele, o sheet só escolhe um alimento (editor de preset) e não grava no diário.
+    func registroViewModel(
+        dia: Date,
+        refeicao: Refeicao,
+        aoEscolher: (@MainActor (Alimento, Double) -> Void)? = nil
+    ) -> RegistroViewModel {
         RegistroViewModel(
             dia: dia,
             refeicao: refeicao,
             buscarAlimentos: BuscarAlimentos(base: alimentos, produtos: produtos),
             porCodigoDeBarras: BuscarPorCodigoDeBarras(produtos: produtos),
-            registrarItens: RegistrarItens(registros: registros)
+            registrarItens: RegistrarItens(registros: registros),
+            gerenciarPresets: GerenciarPresets(presets: presets),
+            registrarPreset: RegistrarPreset(registros: registros),
+            aoEscolher: aoEscolher
         )
+    }
+
+    func presetsViewModel() -> PresetsViewModel {
+        PresetsViewModel(gerenciar: GerenciarPresets(presets: presets))
     }
 
     /// Carrega a TACO em segundo plano para a primeira busca já ser instantânea.

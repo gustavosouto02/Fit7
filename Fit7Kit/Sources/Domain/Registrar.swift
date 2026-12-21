@@ -59,21 +59,13 @@ public struct RegistrarItens: Sendable {
     /// Registra um alimento da base no dia escolhido, no horário de agora.
     @discardableResult
     public func callAsFunction(_ alimento: Alimento, gramas: Double, refeicao: Refeicao, dia: Date) async throws -> ItemRegistrado {
-        let item = ItemRegistrado(alimento: alimento, gramas: gramas, refeicao: refeicao, data: horario(em: dia))
+        let item = ItemRegistrado(
+            alimento: alimento,
+            gramas: gramas,
+            refeicao: refeicao,
+            data: Horario.combinar(dia: dia, horaDe: relogio.agora)
+        )
         try await registros.salvar([item])
         return item
-    }
-
-    /// O dia escolhido com a hora de agora (registrar ontem à noite fica "ontem", não "hoje").
-    private func horario(em dia: Date) -> Date {
-        let calendario = Calendar.current
-        let agora = relogio.agora
-        let hora = calendario.dateComponents([.hour, .minute], from: agora)
-        return calendario.date(
-            bySettingHour: hora.hour ?? 12,
-            minute: hora.minute ?? 0,
-            second: 0,
-            of: calendario.startOfDay(for: dia)
-        ) ?? dia
     }
 }

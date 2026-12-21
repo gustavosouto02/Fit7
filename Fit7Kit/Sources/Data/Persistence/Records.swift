@@ -55,10 +55,40 @@ final class MetasRecord {
     }
 }
 
+/// Preset salvo. Os itens vão como JSON: a lista é pequena e sempre lida inteira.
+@Model
+final class PresetRecord {
+    @Attribute(.unique) var id: UUID
+    var nome: String
+    var refeicaoPadrao: String?
+    var mostrarNoDiario: Bool
+    var itensJSON: Foundation.Data
+    var origem: String
+    var criadoEm: Date
+
+    init(
+        id: UUID,
+        nome: String,
+        refeicaoPadrao: String?,
+        mostrarNoDiario: Bool,
+        itensJSON: Foundation.Data,
+        origem: String,
+        criadoEm: Date
+    ) {
+        self.id = id
+        self.nome = nome
+        self.refeicaoPadrao = refeicaoPadrao
+        self.mostrarNoDiario = mostrarNoDiario
+        self.itensJSON = itensJSON
+        self.origem = origem
+        self.criadoEm = criadoEm
+    }
+}
+
 /// Cria o container do SwiftData do app.
 public enum Fit7Persistencia {
     public static func container(emMemoria: Bool = false) throws -> ModelContainer {
-        let schema = Schema([ItemRegistradoRecord.self, MetasRecord.self])
+        let schema = Schema([ItemRegistradoRecord.self, MetasRecord.self, PresetRecord.self])
         let configuracao = ModelConfiguration(schema: schema, isStoredInMemoryOnly: emMemoria)
         return try ModelContainer(for: schema, configurations: [configuracao])
     }

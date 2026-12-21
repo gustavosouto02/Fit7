@@ -27,3 +27,26 @@ public actor InMemoryRegistroRepository: RegistroRepository, MetasRepository {
 
     public func salvar(_ metas: Metas) async throws { metasAtuais = metas }
 }
+
+/// Presets em memória, para previews e testes.
+public actor InMemoryPresetRepository: PresetRepository {
+    private var guardados: [Preset]
+
+    public init(_ presets: [Preset] = []) {
+        guardados = presets
+    }
+
+    public func todos() async throws -> [Preset] { guardados }
+
+    public func salvar(_ preset: Preset) async throws {
+        if let indice = guardados.firstIndex(where: { $0.id == preset.id }) {
+            guardados[indice] = preset
+        } else {
+            guardados.append(preset)
+        }
+    }
+
+    public func remover(id: Preset.ID) async throws {
+        guardados.removeAll { $0.id == id }
+    }
+}

@@ -1,0 +1,128 @@
+import Foundation
+
+/// Um item guardado num preset: nutrientes já calculados para as gramas, como no registro.
+public struct ItemDoPreset: Sendable, Equatable, Identifiable {
+    public let id: UUID
+    public var nome: String
+    public var alimentoID: String?
+    public var gramas: Double
+    /// Nutrientes por 100 g, para recalcular quando as gramas mudam.
+    public var porCemGramas: Nutrientes
+
+    public init(id: UUID = UUID(), nome: String, alimentoID: String?, gramas: Double, porCemGramas: Nutrientes) {
+        self.id = id
+        self.nome = nome
+        self.alimentoID = alimentoID
+        self.gramas = gramas
+        self.porCemGramas = porCemGramas
+    }
+
+    public init(alimento: Alimento, gramas: Double) {
+        self.init(nome: alimento.nome, alimentoID: alimento.id, gramas: gramas, porCemGramas: alimento.porCemGramas)
+    }
+
+    public var nutrientes: Nutrientes { porCemGramas.paraGramas(gramas) }
+}
+
+/// Refeição pronta que se registra com um toque.
+public struct Preset: Sendable, Equatable, Identifiable {
+    public enum Origem: String, Sendable {
+        case manual, planoNutri
+    }
+
+    public let id: UUID
+    public var nome: String
+    /// `nil` = registra na refeição do horário.
+    public var refeicaoPadrao: Refeicao?
+    public var mostrarNoDiario: Bool
+    public var itens: [ItemDoPreset]
+    public var origem: Origem
+
+    public init(
+        id: UUID = UUID(),
+        nome: String,
+        refeicaoPadrao: Refeicao? = nil,
+        mostrarNoDiario: Bool = true,
+        itens: [ItemDoPreset] = [],
+        origem: Origem = .manual
+    ) {
+        self.id = id
+        self.nome = nome
+        self.refeicaoPadrao = refeicaoPadrao
+        self.mostrarNoDiario = mostrarNoDiario
+        self.itens = itens
+        self.origem = origem
+    }
+
+    public var total: Nutrientes { itens.reduce(.zero) { $0 + $1.nutrientes } }
+}
+
+public protocol PresetRepository: Sendable {
+    func todos() async throws -> [Preset]
+    func salvar(_ preset: Preset) async throws
+    func remover(id: Preset.ID) async throws
+}
+
+/// Lista, salva e apaga presets (Ajustes › Presets e os chips do Diário).
+public struct GerenciarPresets: Sendable {
+    private let presets: any PresetRepository
+
+    public init(presets: any PresetRepository) {
+        self.presets = presets
+    }
+
+    public func todos() async throws -> [Preset] {
+        try await presets.todos()
+    }
+
+    public func salvar(_ preset: Preset) async throws {
+        try await presets.salvar(preset)
+    }
+
+    public func apagar(_ id: Preset.ID) async throws {
+        try await presets.remover(id: id)
+    }
+}
+
+/// Registra todos os itens de um preset de uma vez. Devolve os itens criados (para o "Desfazer").
+public struct RegistrarPreset: Sendable {
+    private let registros: any RegistroRepository
+    private let relogio: any Relogio
+
+    public init(registros: any RegistroRepository, relogio: any Relogio = RelogioDoSistema()) {
+        self.registros = registros
+        self.relogio = relogio
+    }
+
+    /// - Parameter refeicao: destino escolhido na tela; sem ele, a refeição do preset ou a do horário.
+    @discardableResult
+    public func callAsFunction(_ preset: Preset, dia: Date, refeicao: Refeicao? = nil) async throws -> [ItemRegistrado] {
+        let destino = refeicao ?? preset.refeicaoPadrao ?? Refeicao.sugerida(para: relogio.agora)
+        let data = Horario.combinar(dia: dia, horaDe: relogio.agora)
+        let itens = preset.itens.map { item in
+            ItemRegistrado(
+                data: data,
+                refeicao: destino,
+                nome: item.nome,
+                alimentoID: item.alimentoID,
+                gramas: item.gramas,
+                nutrientes: item.nutrientes
+            )
+        }
+        try await registros.salvar(itens)
+        return itens
+    }
+}
+
+enum Horario {
+    /// O dia escolhido com a hora de agora (registrar ontem à noite fica "ontem", não "hoje").
+    static func combinar(dia: Date, horaDe agora: Date, calendario: Calendar = .current) -> Date {
+        let hora = calendario.dateComponents([.hour, .minute], from: agora)
+        return calendario.date(
+            bySettingHour: hora.hour ?? 12,
+            minute: hora.minute ?? 0,
+            second: 0,
+            of: calendario.startOfDay(for: dia)
+        ) ?? dia
+    }
+}

@@ -14,39 +14,146 @@ public struct DiarioView: View {
 
     public var body: some View {
         NavigationStack {
-            ScrollView {
-                conteudo
-                    .padding(.horizontal, Spacing.s4)
-                    .padding(.bottom, Metrics.fabSize + Spacing.s8)
-            }
-            .background(Color.fit7.bgBase)
-            .navigationTitle("Diário")
+            conteudo
+                .background(Color.fit7.bgBase)
+                .navigationTitle("Diário")
         }
         .overlay(alignment: .bottomTrailing) { botaoAdicionar }
+        .overlay(alignment: .bottom) { faixaDesfazer }
         .task { await viewModel.aoAparecer() }
     }
 
     @ViewBuilder private var conteudo: some View {
         switch viewModel.estado {
         case .carregando:
-            ProgressView().frame(maxWidth: .infinity, minHeight: 240)
+            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         case .erro:
             ContentUnavailableView("Não deu para abrir o diário", systemImage: "exclamationmark.triangle")
         case let .pronto(tela):
-            VStack(alignment: .leading, spacing: Spacing.s4) {
+            lista(tela)
+        }
+    }
+
+    /// `List` nativa para ter swipe de apagar e duplicar; cada refeição é uma seção com cara de card.
+    private func lista(_ tela: DiarioTela) -> some View {
+        List {
+            Group {
                 DaySelector(tela.dias, selecionado: Binding(
                     get: { viewModel.diaSelecionado },
                     set: { dia in Task { await viewModel.selecionou(dia) } }
                 ))
                 resumo(tela)
-                ForEach(tela.secoes) { secao in
-                    MealCard(secao.titulo, subtotal: secao.subtotal, aberto: aberta(secao.refeicao)) {
-                        ForEach(secao.linhas) { linha in
-                            FoodRow(linha.nome, gramas: linha.gramas, kcal: linha.kcal, estimado: linha.estimado)
+                if !viewModel.chips.isEmpty { chips }
+            }
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: Spacing.s2, leading: Spacing.s4, bottom: Spacing.s2, trailing: Spacing.s4))
+
+            ForEach(tela.secoes) { secao in
+                Section { secaoDeRefeicao(secao) }
+            }
+        }
+        #if os(iOS)
+        .listStyle(.insetGrouped)
+        .listSectionSpacing(Spacing.s3)
+        #endif
+        .scrollContentBackground(.hidden)
+        .contentMargins(.bottom, Metrics.fabSize + Spacing.s8, for: .scrollContent)
+    }
+
+    @ViewBuilder private func secaoDeRefeicao(_ secao: DiarioTela.Secao) -> some View {
+        let aberta = viewModel.abertas.contains(secao.refeicao)
+        Button {
+            withAnimation(.snappy) {
+                if aberta { viewModel.abertas.remove(secao.refeicao) } else { viewModel.abertas.insert(secao.refeicao) }
+            }
+        } label: {
+            HStack(spacing: Spacing.s2) {
+                Text(secao.titulo)
+                    .font(Font.fit7.headline)
+                    .foregroundStyle(secao.subtotal == nil ? Color.fit7.textSecondary : Color.fit7.textPrimary)
+                Spacer()
+                Text(secao.subtotal ?? "—")
+                    .font(Font.fit7.subheadline)
+                    .monospacedDigit()
+                    .foregroundStyle(Color.fit7.textSecondary)
+                if secao.subtotal != nil {
+                    Image(systemName: "chevron.right")
+                        .font(Font.fit7.footnote.weight(.semibold))
+                        .foregroundStyle(Color.fit7.textTertiary)
+                        .rotationEffect(.degrees(aberta ? 90 : 0))
+                }
+            }
+            .frame(minHeight: 44)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .listRowBackground(Color.fit7.bgSurface)
+        .contextMenu {
+            Button("Repetir de ontem", systemImage: "arrow.counterclockwise") {
+                Task { await viewModel.repetirDeOntem(secao.refeicao) }
+            }
+        }
+        .accessibilityValue(aberta ? "aberta" : "fechada")
+        .accessibilityHint("Toque e segure para repetir a refeição de ontem.")
+
+        if aberta {
+            ForEach(secao.linhas) { linha in
+                FoodRow(linha.nome, gramas: linha.gramas, kcal: linha.kcal, estimado: linha.estimado)
+                    .listRowBackground(Color.fit7.bgSurface)
+                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                        Button("Apagar", systemImage: "trash", role: .destructive) {
+                            Task { await viewModel.apagou(linha.id) }
                         }
+                        Button("Duplicar", systemImage: "plus.square.on.square") {
+                            Task { await viewModel.duplicou(linha.id) }
+                        }
+                        .tint(Color.fit7.bgFillPressed)
+                    }
+            }
+        }
+    }
+
+    private var chips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Spacing.s2) {
+                ForEach(viewModel.chips) { preset in
+                    PresetChip(preset.nome) {
+                        Task { await viewModel.tocouPreset(preset) }
                     }
                 }
             }
+        }
+        .scrollClipDisabled()
+    }
+
+    @ViewBuilder private var faixaDesfazer: some View {
+        if let desfazer = viewModel.desfazer {
+            HStack(spacing: Spacing.s3) {
+                Text(desfazer.texto)
+                    .font(Font.fit7.subheadline)
+                    .foregroundStyle(Color.fit7.textPrimary)
+                    .lineLimit(1)
+                Spacer(minLength: Spacing.s2)
+                if !desfazer.criados.isEmpty || !desfazer.apagados.isEmpty {
+                    Button("Desfazer") { Task { await viewModel.desfez() } }
+                        .font(Font.fit7.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.fit7.positive)
+                }
+            }
+            .padding(.horizontal, Spacing.s4)
+            .frame(minHeight: Metrics.touchMin)
+            .background(Color.fit7.bgElevated, in: .capsule)
+            .overlay(Capsule().strokeBorder(Color.fit7.borderStrong, lineWidth: Metrics.hairline))
+            .padding(.leading, Spacing.s4)
+            .padding(.trailing, Metrics.fabSize + Spacing.s6)
+            .padding(.bottom, Spacing.s4 + 6)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .task(id: desfazer.id) {
+                try? await Task.sleep(for: .seconds(4))
+                withAnimation { viewModel.fechouDesfazer(desfazer.id) }
+            }
+            .sensoryFeedback(.success, trigger: desfazer.id)
         }
     }
 
@@ -72,15 +179,6 @@ public struct DiarioView: View {
                     .foregroundStyle(Color.fit7.textSecondary)
             }
         }
-    }
-
-    private func aberta(_ refeicao: Refeicao) -> Binding<Bool> {
-        Binding(
-            get: { viewModel.abertas.contains(refeicao) },
-            set: { aberta in
-                if aberta { viewModel.abertas.insert(refeicao) } else { viewModel.abertas.remove(refeicao) }
-            }
-        )
     }
 
     private var botaoAdicionar: some View {
@@ -136,6 +234,15 @@ private actor DiarioDeExemplo: RegistroRepository, MetasRepository {
     }
 }
 
+private struct PresetsDeExemplo: PresetRepository {
+    func todos() async throws -> [Preset] {
+        [Preset(nome: "Jantar Leve"), Preset(nome: "Café Padrão"), Preset(nome: "Almoço Nutri")]
+    }
+
+    func salvar(_: Preset) async throws {}
+    func remover(id _: Preset.ID) async throws {}
+}
+
 private struct QuintaAsTreze: Relogio {
     var agora: Date {
         let semana = Semana.intervalo(contendo: Date(), inicioSemana: 2)
@@ -150,6 +257,9 @@ private struct QuintaAsTreze: Relogio {
         DiarioView(
             viewModel: DiarioViewModel(
                 obterDiario: ObterDiario(registros: exemplo, metas: exemplo, relogio: relogio),
+                presets: GerenciarPresets(presets: PresetsDeExemplo()),
+                registrarPreset: RegistrarPreset(registros: exemplo, relogio: relogio),
+                editar: EditarDiario(registros: exemplo, relogio: relogio),
                 relogio: relogio
             ),
             aoAdicionar: { _, _ in }

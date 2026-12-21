@@ -17,6 +17,12 @@ struct RootView: View {
         let refeicao: Refeicao
     }
 
+    /// Busca aberta pelo editor de preset: devolve o alimento em vez de gravar.
+    private struct PedidoDeEscolha: Identifiable {
+        let id = UUID()
+        let aoEscolher: @MainActor (Alimento, Double) -> Void
+    }
+
     private struct ArquivoImportado: Identifiable {
         let url: URL
         var id: URL { url }
@@ -24,6 +30,8 @@ struct RootView: View {
 
     @State private var aba: Aba = .diario
     @State private var registro: PedidoDeRegistro?
+    @State private var escolha: PedidoDeEscolha?
+    @State private var presets: PresetsViewModel
     @State private var arquivoImportado: ArquivoImportado?
     @State private var diario: DiarioViewModel
     @State private var semana: SemanaViewModel
@@ -34,6 +42,7 @@ struct RootView: View {
         self.container = container
         _diario = State(initialValue: container.diarioViewModel())
         _semana = State(initialValue: container.semanaViewModel())
+        _presets = State(initialValue: container.presetsViewModel())
     }
 
     var body: some View {
@@ -48,12 +57,21 @@ struct RootView: View {
                 .tabItem { Label("Semana", systemImage: "chart.bar") }
                 .tag(Aba.semana)
 
-            AjustesView()
-                .tabItem { Label("Ajustes", systemImage: "gearshape") }
-                .tag(Aba.ajustes)
+            AjustesView(presets: presets, escolherAlimento: EscolherAlimento { aoEscolher in
+                escolha = PedidoDeEscolha(aoEscolher: aoEscolher)
+            })
+            .tabItem { Label("Ajustes", systemImage: "gearshape") }
+            .tag(Aba.ajustes)
         }
         .sheet(item: $registro, onDismiss: recarregarDiario) { pedido in
             RegistroView(viewModel: container.registroViewModel(dia: pedido.dia, refeicao: pedido.refeicao))
+        }
+        .sheet(item: $escolha) { pedido in
+            RegistroView(viewModel: container.registroViewModel(
+                dia: Date(),
+                refeicao: .almoco,
+                aoEscolher: pedido.aoEscolher
+            ))
         }
         .task { await container.prepararBase() }
         .sheet(item: $arquivoImportado) { arquivo in
