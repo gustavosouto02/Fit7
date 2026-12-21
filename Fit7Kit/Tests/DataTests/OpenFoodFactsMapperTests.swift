@@ -13,7 +13,8 @@ struct OpenFoodFactsMapperTests {
     }
 
     @Test func produtoPorCodigoDeBarras() throws {
-        let dto = try #require(OpenFoodFactsClient.decodificarProduto(fixture("off-produto-leite-condensado")))
+        let decodificado = try OpenFoodFactsClient.decodificarProduto(fixture("off-produto-leite-condensado"))
+        let dto = try #require(decodificado)
         let alimento = try #require(OpenFoodFactsMapper.toDomain(dto))
 
         #expect(alimento.id == "off:7891000100103")
@@ -45,7 +46,8 @@ struct OpenFoodFactsMapperTests {
             )
         let semKcal = Foundation.Data(#"{"status":1,"product":{"code":"2","product_name":"Água","nutriments":{}}}"#.utf8)
 
-        let biscoito = try #require(OpenFoodFactsClient.decodificarProduto(comTexto).flatMap(OpenFoodFactsMapper.toDomain))
+        let decodificado = try OpenFoodFactsClient.decodificarProduto(comTexto)
+        let biscoito = try #require(decodificado.flatMap(OpenFoodFactsMapper.toDomain))
         #expect(biscoito.porCemGramas.kcal == 480)
         #expect(biscoito.porCemGramas.gordura == 21.5)
         #expect(try OpenFoodFactsClient.decodificarProduto(semKcal).flatMap(OpenFoodFactsMapper.toDomain) == nil)
