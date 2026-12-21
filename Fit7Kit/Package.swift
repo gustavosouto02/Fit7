@@ -27,7 +27,12 @@ let package = Package(
         .target(name: "Domain", swiftSettings: swiftSettings),
         .target(name: "DesignSystem", dependencies: ["Core"], swiftSettings: swiftSettings),
         .target(name: "Infrastructure", dependencies: ["Core"], swiftSettings: swiftSettings),
-        .target(name: "Data", dependencies: ["Domain", "Infrastructure", "Core"], swiftSettings: swiftSettings),
+        .target(
+            name: "Data",
+            dependencies: ["Domain", "Infrastructure", "Core"],
+            resources: [.process("Resources")],
+            swiftSettings: swiftSettings
+        ),
 
         .target(name: "FeatureDiario", dependencies: featureDependencies, swiftSettings: swiftSettings),
         .target(name: "FeatureSemana", dependencies: featureDependencies, swiftSettings: swiftSettings),
@@ -36,5 +41,6 @@ let package = Package(
         .target(name: "FeatureAjustes", dependencies: featureDependencies, swiftSettings: swiftSettings),
 
         .testTarget(name: "DomainTests", dependencies: ["Domain"]),
+        .testTarget(name: "DataTests", dependencies: ["Data", "Domain"]),
     ]
 )

@@ -3,7 +3,7 @@ import Foundation
 /// Tudo o que a tela Semana mostra, já calculado.
 public struct ResumoSemana: Sendable, Equatable {
     public let orcamento: Double
-    /// Média dos dias fechados. `nil` no primeiro dia da semana.
+    /// Média dos dias fechados com registro. `nil` se nenhum tiver registro.
     public let mediaAtual: Double?
     public let saldoRestante: Double
     /// Média disponível para os dias que faltam, hoje incluído. É a meta adaptada de hoje.
@@ -15,6 +15,8 @@ public struct ResumoSemana: Sendable, Equatable {
     /// `nil` sem dias fechados.
     public let projecaoSemanaKg: Double?
     public let status: StatusSemana
+    /// Dias fechados sem nenhum registro (contados como neutros).
+    public let diasSemRegistro: Int
 }
 
 /// Calcula o resumo da semana. Função pura; as fórmulas estão na skill `fit7-domain-rules`.
@@ -27,17 +29,21 @@ public struct CalcularResumoSemana: Sendable {
     ///   - hoje: o dia de hoje (consumo e gasto até agora).
     public func callAsFunction(metas: Metas, diasFechados: [Dia], hoje: Dia) -> ResumoSemana {
         let orcamento = metas.orcamentoSemanal
-        let consumoFechado = diasFechados.reduce(0) { $0 + $1.consumo }
-        let semana = diasFechados + [hoje]
-        let consumoSemana = consumoFechado + hoje.consumo
+        let registrados = diasFechados.filter(\.registrado)
+        let diasSemRegistro = diasFechados.count - registrados.count
 
-        let mediaAtual: Double? = diasFechados.isEmpty ? nil : consumoFechado / Double(diasFechados.count)
+        // Dia sem registro é neutro: no orçamento, vale exatamente a meta.
+        let consumoFechado = diasFechados.reduce(0) { $0 + ($1.registrado ? $1.consumo : metas.metaDiaria) }
+        let saldo = orcamento - consumoFechado - hoje.consumo
         let diasRestantes = Double(max(7 - diasFechados.count, 1))
         let metaDeHoje = (orcamento - consumoFechado) / diasRestantes
-        let saldo = orcamento - consumoSemana
 
-        let gastoTotal = semana.reduce(0) { $0 + $1.gasto }
-        let deficit = gastoTotal - consumoSemana
+        // Média e déficit só com o que foi registrado (hoje sempre entra no déficit).
+        let consumoRegistrado = registrados.reduce(0) { $0 + $1.consumo }
+        let mediaAtual: Double? = registrados.isEmpty ? nil : consumoRegistrado / Double(registrados.count)
+        let considerados = registrados + [hoje]
+        let gastoTotal = considerados.reduce(0) { $0 + $1.gasto }
+        let deficit = gastoTotal - consumoRegistrado - hoje.consumo
 
         let projecao: Double? = diasFechados.isEmpty ? nil : {
             let gastoMedio = diasFechados.reduce(0) { $0 + $1.gasto } / Double(diasFechados.count)
@@ -54,7 +60,8 @@ public struct CalcularResumoSemana: Sendable {
             deficitReal: deficit,
             gorduraEstimadaKg: deficit / kcalPorKgDeGordura,
             projecaoSemanaKg: projecao,
-            status: Self.status(saldo: saldo, metaDeHoje: metaDeHoje, metaDiaria: metas.metaDiaria)
+            status: Self.status(saldo: saldo, metaDeHoje: metaDeHoje, metaDiaria: metas.metaDiaria),
+            diasSemRegistro: diasSemRegistro
         )
     }
 
@@ -68,6 +75,10 @@ public struct CalcularResumoSemana: Sendable {
 /// Status de um dia: ≤ 100% dentro, até 115% atenção, acima disso acima.
 public struct CalcularStatusDia: Sendable {
     public init() {}
+
+    public func callAsFunction(_ dia: Dia, meta: Double) -> StatusDia {
+        dia.registrado ? callAsFunction(consumo: dia.consumo, meta: meta) : .semRegistro
+    }
 
     public func callAsFunction(consumo: Double, meta: Double) -> StatusDia {
         guard meta > 0 else { return .dentro }

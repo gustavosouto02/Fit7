@@ -73,4 +73,19 @@ struct CalcularResumoSemanaTests {
     func statusDoDia(consumo: Double, esperado: StatusDia) {
         #expect(CalcularStatusDia()(consumo: consumo, meta: 1850) == esperado)
     }
+
+    @Test func esquecerUmDiaNaoLiberaCalorias() {
+        let segundaEsquecida = Dia.semRegistro(fechados[0].data)
+        let resumo = calcular(metas: metas, diasFechados: [segundaEsquecida] + fechados.dropFirst(), hoje: hoje)
+
+        // Segunda vale a meta (1850) no orçamento e fica fora da média.
+        #expect(resumo.metaDeHoje == 1842.5) // (12.950 − 1.850 − 2.090 − 1.640) ÷ 4
+        #expect(resumo.mediaAtual == 1865) // (2.090 + 1.640) ÷ 2
+        #expect(resumo.diasSemRegistro == 1)
+    }
+
+    @Test func diaSemRegistroTemStatusProprio() {
+        #expect(CalcularStatusDia()(Dia.semRegistro(Date()), meta: 1850) == .semRegistro)
+        #expect(CalcularStatusDia()(Dia(data: Date(), consumo: 2090), meta: 1850) == .atencao)
+    }
 }

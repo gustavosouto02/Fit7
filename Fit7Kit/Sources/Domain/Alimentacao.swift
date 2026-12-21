@@ -1,0 +1,118 @@
+import Foundation
+
+/// Nutrientes de uma quantidade de alimento. Na TACO, sempre por 100 g.
+public struct Nutrientes: Sendable, Equatable, Hashable {
+    public var kcal: Double
+    public var proteina: Double
+    public var carboidrato: Double
+    public var gordura: Double
+
+    public init(kcal: Double, proteina: Double, carboidrato: Double, gordura: Double) {
+        self.kcal = kcal
+        self.proteina = proteina
+        self.carboidrato = carboidrato
+        self.gordura = gordura
+    }
+
+    public static let zero = Nutrientes(kcal: 0, proteina: 0, carboidrato: 0, gordura: 0)
+
+    /// Converte valores por 100 g para a quantidade informada.
+    public func paraGramas(_ gramas: Double) -> Nutrientes {
+        let fator = gramas / 100
+        return Nutrientes(kcal: kcal * fator, proteina: proteina * fator, carboidrato: carboidrato * fator, gordura: gordura * fator)
+    }
+
+    public static func + (lhs: Nutrientes, rhs: Nutrientes) -> Nutrientes {
+        Nutrientes(
+            kcal: lhs.kcal + rhs.kcal,
+            proteina: lhs.proteina + rhs.proteina,
+            carboidrato: lhs.carboidrato + rhs.carboidrato,
+            gordura: lhs.gordura + rhs.gordura
+        )
+    }
+}
+
+/// Alimento de uma base de composição (TACO ou Open Food Facts).
+public struct Alimento: Sendable, Equatable, Hashable, Identifiable {
+    public let id: Int
+    public let nome: String
+    public let categoria: String
+    public let porCemGramas: Nutrientes
+
+    public init(id: Int, nome: String, categoria: String, porCemGramas: Nutrientes) {
+        self.id = id
+        self.nome = nome
+        self.categoria = categoria
+        self.porCemGramas = porCemGramas
+    }
+}
+
+public enum Refeicao: String, Sendable, CaseIterable, Hashable {
+    case cafeDaManha, almoco, lanche, jantar
+
+    public var titulo: String {
+        switch self {
+        case .cafeDaManha: "Café da manhã"
+        case .almoco: "Almoço"
+        case .lanche: "Lanche"
+        case .jantar: "Jantar"
+        }
+    }
+
+    /// Refeição provável para o horário, usada quando o usuário não escolhe.
+    public static func sugerida(para data: Date, calendario: Calendar = .current) -> Refeicao {
+        switch calendario.component(.hour, from: data) {
+        case 4 ..< 11: .cafeDaManha
+        case 11 ..< 15: .almoco
+        case 15 ..< 18: .lanche
+        default: .jantar
+        }
+    }
+}
+
+/// Um alimento registrado no diário. Kcal e macros já calculados para as gramas.
+public struct ItemRegistrado: Sendable, Equatable, Identifiable {
+    public let id: UUID
+    public var data: Date
+    public var refeicao: Refeicao
+    public var nome: String
+    /// Id na TACO. `nil` quando o item foi estimado.
+    public var alimentoID: Int?
+    public var gramas: Double
+    public var nutrientes: Nutrientes
+    /// `true` quando não houve correspondência confiável na base.
+    public var estimado: Bool
+
+    public init(
+        id: UUID = UUID(),
+        data: Date,
+        refeicao: Refeicao,
+        nome: String,
+        alimentoID: Int?,
+        gramas: Double,
+        nutrientes: Nutrientes,
+        estimado: Bool = false
+    ) {
+        self.id = id
+        self.data = data
+        self.refeicao = refeicao
+        self.nome = nome
+        self.alimentoID = alimentoID
+        self.gramas = gramas
+        self.nutrientes = nutrientes
+        self.estimado = estimado
+    }
+
+    /// Item a partir de um alimento da base: os nutrientes vêm sempre dela.
+    public init(id: UUID = UUID(), alimento: Alimento, gramas: Double, refeicao: Refeicao, data: Date) {
+        self.init(
+            id: id,
+            data: data,
+            refeicao: refeicao,
+            nome: alimento.nome,
+            alimentoID: alimento.id,
+            gramas: gramas,
+            nutrientes: alimento.porCemGramas.paraGramas(gramas)
+        )
+    }
+}

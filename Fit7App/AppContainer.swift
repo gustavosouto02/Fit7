@@ -1,17 +1,33 @@
+import Core
 import Data
 import Domain
 import FeatureSemana
+import OSLog
+import SwiftData
 
 /// Raiz de composição: o único lugar que conhece Data e Infrastructure.
 @MainActor
 final class AppContainer {
-    private let registro: any RegistroRepository
+    private let registros: any RegistroRepository
+    private let metas: any MetasRepository
+    let alimentos: TacoAlimentoRepository
 
     init() {
-        registro = RegistroRepositoryEmMemoria()
+        alimentos = TacoAlimentoRepository()
+        do {
+            let container = try Fit7Persistencia.container()
+            registros = SwiftDataRegistroRepository.criar(container: container)
+            metas = SwiftDataMetasRepository.criar(container: container)
+        } catch {
+            // Sem banco não há o que salvar: segue em memória e registra o erro.
+            Log.logger("persistencia").error("Falha ao abrir o SwiftData: \(error.localizedDescription, privacy: .public)")
+            let emMemoria = InMemoryRegistroRepository()
+            registros = emMemoria
+            metas = emMemoria
+        }
     }
 
     func semanaViewModel() -> SemanaViewModel {
-        SemanaViewModel(obterResumo: ObterResumoSemana(repositorio: registro))
+        SemanaViewModel(obterResumo: ObterResumoSemana(registros: registros, metas: metas))
     }
 }

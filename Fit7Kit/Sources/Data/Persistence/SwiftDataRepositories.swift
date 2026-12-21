@@ -1,0 +1,61 @@
+import Domain
+import Foundation
+import SwiftData
+
+/// Diário no SwiftData. Escreve fora da main thread (ModelActor).
+@ModelActor
+public actor SwiftDataRegistroRepository: RegistroRepository {
+    public static func criar(container: ModelContainer) -> SwiftDataRegistroRepository {
+        SwiftDataRegistroRepository(modelContainer: container)
+    }
+
+    public func itens(de inicio: Date, ate fim: Date) async throws -> [ItemRegistrado] {
+        let descritor = FetchDescriptor<ItemRegistradoRecord>(
+            predicate: #Predicate { $0.data >= inicio && $0.data < fim },
+            sortBy: [SortDescriptor(\.data)]
+        )
+        return try modelContext.fetch(descritor).map(ItemRegistradoMapper.toDomain)
+    }
+
+    public func salvar(_ itens: [ItemRegistrado]) async throws {
+        for item in itens {
+            let id = item.id
+            let existente = try modelContext.fetch(
+                FetchDescriptor<ItemRegistradoRecord>(predicate: #Predicate { $0.id == id })
+            ).first
+            if let existente {
+                ItemRegistradoMapper.atualizar(existente, com: item)
+            } else {
+                modelContext.insert(ItemRegistradoMapper.toRecord(item))
+            }
+        }
+        try modelContext.save()
+    }
+
+    public func remover(id: ItemRegistrado.ID) async throws {
+        try modelContext.delete(model: ItemRegistradoRecord.self, where: #Predicate { $0.id == id })
+        try modelContext.save()
+    }
+}
+
+/// Metas no SwiftData.
+@ModelActor
+public actor SwiftDataMetasRepository: MetasRepository {
+    public static func criar(container: ModelContainer) -> SwiftDataMetasRepository {
+        SwiftDataMetasRepository(modelContainer: container)
+    }
+
+    public func metas() async throws -> Metas {
+        try modelContext.fetch(FetchDescriptor<MetasRecord>()).first.map(MetasMapper.toDomain) ?? MetasMapper.padrao
+    }
+
+    public func salvar(_ metas: Metas) async throws {
+        if let atual = try modelContext.fetch(FetchDescriptor<MetasRecord>()).first {
+            atual.metaDiaria = metas.metaDiaria
+            atual.inicioSemana = metas.inicioSemana
+        } else {
+            modelContext.insert(MetasRecord(metaDiaria: metas.metaDiaria, inicioSemana: metas.inicioSemana))
+        }
+        try modelContext.save()
+    }
+}

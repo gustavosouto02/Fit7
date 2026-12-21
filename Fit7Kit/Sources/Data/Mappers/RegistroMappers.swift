@@ -1,0 +1,60 @@
+import Domain
+import Foundation
+
+enum ItemRegistradoMapper {
+    static func toDomain(_ record: ItemRegistradoRecord) -> ItemRegistrado {
+        ItemRegistrado(
+            id: record.id,
+            data: record.data,
+            refeicao: Refeicao(rawValue: record.refeicao) ?? .lanche,
+            nome: record.nome,
+            alimentoID: record.alimentoID,
+            gramas: record.gramas,
+            nutrientes: Nutrientes(
+                kcal: record.kcal,
+                proteina: record.proteina,
+                carboidrato: record.carboidrato,
+                gordura: record.gordura
+            ),
+            estimado: record.estimado
+        )
+    }
+
+    static func toRecord(_ item: ItemRegistrado) -> ItemRegistradoRecord {
+        ItemRegistradoRecord(
+            id: item.id,
+            data: item.data,
+            refeicao: item.refeicao.rawValue,
+            nome: item.nome,
+            alimentoID: item.alimentoID,
+            gramas: item.gramas,
+            kcal: item.nutrientes.kcal,
+            proteina: item.nutrientes.proteina,
+            carboidrato: item.nutrientes.carboidrato,
+            gordura: item.nutrientes.gordura,
+            estimado: item.estimado
+        )
+    }
+
+    /// Atualiza um registro existente sem trocar o id.
+    static func atualizar(_ record: ItemRegistradoRecord, com item: ItemRegistrado) {
+        record.data = item.data
+        record.refeicao = item.refeicao.rawValue
+        record.nome = item.nome
+        record.alimentoID = item.alimentoID
+        record.gramas = item.gramas
+        record.kcal = item.nutrientes.kcal
+        record.proteina = item.nutrientes.proteina
+        record.carboidrato = item.nutrientes.carboidrato
+        record.gordura = item.nutrientes.gordura
+        record.estimado = item.estimado
+    }
+}
+
+enum MetasMapper {
+    static let padrao = Metas(metaDiaria: 1850, inicioSemana: 2)
+
+    static func toDomain(_ record: MetasRecord) -> Metas {
+        Metas(metaDiaria: record.metaDiaria, inicioSemana: record.inicioSemana)
+    }
+}

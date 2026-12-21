@@ -11,6 +11,7 @@ Tudo aqui vive em `Domain` como funções puras e tem teste com os números de e
 
 - **Semana**: 7 dias a partir de `Metas.inicioSemana` (padrão: segunda), no fuso do aparelho.
 - **Dia fechado**: dia da semana anterior a hoje.
+- **Dia sem registro**: dia fechado sem nenhum item. É **neutro**: fica fora da média e do déficit e conta como a meta no orçamento. Status próprio (`.semRegistro`), com toque para preencher depois.
 - **Dias restantes**: hoje + dias até o fim da semana.
 
 ## Fórmulas
@@ -18,12 +19,12 @@ Tudo aqui vive em `Domain` como funções puras e tem teste com os números de e
 | Grandeza | Fórmula |
 |---|---|
 | Orçamento semanal `B` | `metaDiaria × 7` |
-| Média atual | `Σ consumo(dias fechados) ÷ nº de dias fechados` (sem dias fechados → nil, mostra o orçamento) |
-| Saldo restante | `B − Σ consumo(semana inteira, hoje incluído)` |
-| Média disponível (= meta de hoje) | `(B − Σ consumo(dias fechados)) ÷ dias restantes` |
+| Média atual | `Σ consumo(dias fechados com registro) ÷ nº desses dias` (nenhum → nil, mostra o orçamento) |
+| Saldo restante | `B − Σ consumo(semana inteira, hoje incluído)`, dia sem registro valendo a meta |
+| Média disponível (= meta de hoje) | `(B − Σ consumo(dias fechados)) ÷ dias restantes`, dia sem registro valendo a meta |
 | Restam hoje | `metaDeHoje − consumo(hoje)` |
 | Gasto do dia | `basal + ativo` (HealthKit); sem Watch → `tmbFallback + 0` |
-| Déficit real | `Σ gasto − Σ consumo`, mesmo intervalo (semana até agora) |
+| Déficit real | `Σ gasto − Σ consumo` dos dias com registro + hoje (dia sem registro fica fora dos dois lados) |
 | Gordura estimada (kg) | `déficit ÷ 7.700` |
 | Projeção da semana | `(gasto médio dos dias fechados × 7) − B` ÷ 7.700 |
 

@@ -55,22 +55,44 @@ public struct SemanaView: View {
 }
 
 #if DEBUG
-/// Semana do exemplo canônico, só para previews.
-struct RegistroDeExemplo: RegistroRepository {
+/// Semana do exemplo canônico (seg a qua fechados, hoje = quinta), só para previews.
+private struct RegistroDeExemplo: RegistroRepository, MetasRepository {
     func metas() async throws -> Metas { Metas(metaDiaria: 1850) }
+    func salvar(_: Metas) async throws {}
+    func salvar(_: [ItemRegistrado]) async throws {}
+    func remover(id _: ItemRegistrado.ID) async throws {}
 
-    func dias(daSemanaQueContem data: Date, inicioSemana _: Int) async throws -> [Dia] {
-        let calendario = Calendar.current
-        let consumos: [(Int, Double, Double)] = [(-3, 1780, 780), (-2, 2090, 640), (-1, 1640, 910), (0, 1120, 420)]
-        return consumos.compactMap { deslocamento, consumo, ativo in
-            calendario.date(byAdding: .day, value: deslocamento, to: data)
-                .map { Dia(data: $0, consumo: consumo, basal: deslocamento == 0 ? 1038 : 1780, ativo: ativo) }
+    func itens(de inicio: Date, ate _: Date) async throws -> [ItemRegistrado] {
+        let consumos: [Double] = [1780, 2090, 1640, 1120]
+        return consumos.enumerated().compactMap { indice, kcal in
+            Calendar.current.date(byAdding: .day, value: indice, to: inicio).map {
+                ItemRegistrado(
+                    data: $0,
+                    refeicao: .almoco,
+                    nome: "Dia \(indice + 1)",
+                    alimentoID: nil,
+                    gramas: 0,
+                    nutrientes: Nutrientes(kcal: kcal, proteina: 0, carboidrato: 0, gordura: 0)
+                )
+            }
         }
     }
 }
 
+private struct QuintaFeira: Relogio {
+    var agora: Date {
+        let semana = Semana.intervalo(contendo: Date(), inicioSemana: 2)
+        return Calendar.current.date(byAdding: .hour, value: 3 * 24 + 13, to: semana.start) ?? Date()
+    }
+}
+
 #Preview {
-    SemanaView(viewModel: SemanaViewModel(obterResumo: ObterResumoSemana(repositorio: RegistroDeExemplo())))
-        .preferredColorScheme(.dark)
+    let exemplo = RegistroDeExemplo()
+    SemanaView(viewModel: SemanaViewModel(obterResumo: ObterResumoSemana(
+        registros: exemplo,
+        metas: exemplo,
+        relogio: QuintaFeira()
+    )))
+    .preferredColorScheme(.dark)
 }
 #endif

@@ -1,9 +1,24 @@
 import Foundation
 
-/// Onde os dias ficam guardados. Implementado no `Data` (SwiftData).
+/// Itens do diário. Implementado no `Data` (SwiftData).
 public protocol RegistroRepository: Sendable {
-    func dias(daSemanaQueContem data: Date, inicioSemana: Int) async throws -> [Dia]
+    /// Itens com `inicio <= data < fim`.
+    func itens(de inicio: Date, ate fim: Date) async throws -> [ItemRegistrado]
+    func salvar(_ itens: [ItemRegistrado]) async throws
+    func remover(id: ItemRegistrado.ID) async throws
+}
+
+/// Metas do usuário. Sem metas salvas, devolve o padrão.
+public protocol MetasRepository: Sendable {
     func metas() async throws -> Metas
+    func salvar(_ metas: Metas) async throws
+}
+
+/// Base de alimentos (TACO). Implementado no `Data`.
+public protocol AlimentoRepository: Sendable {
+    /// Busca sem diferenciar acentos nem maiúsculas.
+    func buscar(_ termo: String, limite: Int) async throws -> [Alimento]
+    func alimento(id: Alimento.ID) async throws -> Alimento?
 }
 
 /// Gasto calórico do aparelho. Implementado no `Data` sobre o HealthKit da `Infrastructure`.
@@ -22,4 +37,19 @@ public struct GastoDiario: Sendable, Equatable {
         self.basal = basal
         self.ativo = ativo
     }
+}
+
+/// "Agora" injetável, para testes. Casos de uso nunca chamam `Date()`.
+public protocol Relogio: Sendable {
+    var agora: Date { get }
+}
+
+public struct RelogioDoSistema: Relogio {
+    public init() {}
+    public var agora: Date { Date() }
+}
+
+public struct RelogioFixo: Relogio {
+    public let agora: Date
+    public init(_ agora: Date) { self.agora = agora }
 }

@@ -61,7 +61,7 @@ Rode `swift test` antes de dizer que terminou. Se um snapshot mudar de propósit
 
 ## Regras de produto que o código não pode quebrar
 
-1. Orçamento semanal = meta diária × 7. Média atual usa só dias fechados.
+1. Orçamento semanal = meta diária × 7. Média atual usa só dias fechados com registro; dia esquecido é neutro (vale a meta no orçamento).
 2. Calorias de treino entram no déficit real; **nunca** aumentam a meta.
 3. Kcal e macros vêm da TACO (ou Open Food Facts). A IA só sugere alimento e gramas.
 4. Todo resultado da IA (texto, foto, voz, PDF) passa por revisão antes de gravar.
