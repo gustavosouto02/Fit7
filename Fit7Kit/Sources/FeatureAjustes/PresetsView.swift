@@ -114,12 +114,22 @@ struct PresetEditorView: View {
 
             Section {
                 ForEach($preset.itens) { $item in
-                    HStack {
-                        Text(item.nome)
-                            .font(Font.fit7.callout)
-                            .lineLimit(2)
-                        Spacer()
-                        GramStepper(valor: gramas($item), aoZerar: { remover(item.id) })
+                    VStack(alignment: .leading, spacing: Spacing.s2) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.nome)
+                                    .font(Font.fit7.callout)
+                                    .lineLimit(2)
+                                subtitulo(item)
+                            }
+                            Spacer()
+                            GramStepper(valor: gramas($item), aoZerar: { remover(item.id) })
+                        }
+                        if !item.trocas.isEmpty {
+                            SwapChips(item.trocas.map {
+                                SwapChips.Troca(nome: $0.nome, gramas: $0.gramas.map { "\(Formatadores.gramas($0)) g" } ?? $0.medida)
+                            })
+                        }
                     }
                 }
                 .onDelete { preset.itens.remove(atOffsets: $0) }
@@ -152,6 +162,19 @@ struct PresetEditorView: View {
                 }
                 .disabled(preset.nome.trimmingCharacters(in: .whitespaces).isEmpty || preset.itens.isEmpty)
             }
+        }
+    }
+
+    /// Medida da nutri ou o aviso de kcal estimada (nome do plano que não casou com a TACO).
+    @ViewBuilder private func subtitulo(_ item: ItemDoPreset) -> some View {
+        if item.estimado {
+            Label("Estimado", systemImage: "exclamationmark.circle")
+                .font(Font.fit7.caption)
+                .foregroundStyle(Color.fit7.warning)
+        } else if let medida = item.medida {
+            Text(medida)
+                .font(Font.fit7.caption)
+                .foregroundStyle(Color.fit7.textSecondary)
         }
     }
 

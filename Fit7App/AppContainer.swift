@@ -3,6 +3,7 @@ import Data
 import Domain
 import FeatureAjustes
 import FeatureDiario
+import FeatureImportacao
 import FeatureRegistro
 import FeatureSemana
 import Foundation
@@ -15,10 +16,11 @@ final class AppContainer {
     private let registros: any RegistroRepository
     private let metas: any MetasRepository
     private let presets: any PresetRepository
+    private let avaliacoes: any AvaliacaoRepository
     private let alimentos: TacoAlimentoRepository
     private let produtos: OpenFoodFactsProdutoRepository
     /// Apple Saúde; `nil` onde o HealthKit não existe.
-    private let saude: (any GastoEnergeticoProvider & PermissaoDeSaude)?
+    private let saude: (any GastoEnergeticoProvider & PermissaoDeSaude & EscritaDeSaude)?
 
     init() {
         alimentos = TacoAlimentoRepository()
@@ -33,6 +35,7 @@ final class AppContainer {
             registros = SwiftDataRegistroRepository.criar(container: container)
             metas = SwiftDataMetasRepository.criar(container: container)
             presets = SwiftDataPresetRepository.criar(container: container)
+            avaliacoes = SwiftDataAvaliacaoRepository.criar(container: container)
         } catch {
             // Sem banco não há o que salvar: segue em memória e registra o erro.
             Log.logger("persistencia").error("Falha ao abrir o SwiftData: \(error.localizedDescription, privacy: .public)")
@@ -40,6 +43,7 @@ final class AppContainer {
             registros = emMemoria
             metas = emMemoria
             presets = InMemoryPresetRepository()
+            avaliacoes = InMemoryAvaliacaoRepository()
         }
     }
 
@@ -86,7 +90,17 @@ final class AppContainer {
     func semanaViewModel() -> SemanaViewModel {
         SemanaViewModel(
             obterResumo: ObterResumoSemana(registros: registros, metas: metas, gasto: saude),
-            conectarSaude: conectarSaude
+            conectarSaude: conectarSaude,
+            obterEvolucao: ObterEvolucao(avaliacoes: avaliacoes)
+        )
+    }
+
+    /// PDF ou foto da nutri: lido no aparelho pelo leitor do WebDiet, casado com a TACO.
+    func importacaoViewModel(arquivo: URL) -> ImportacaoViewModel {
+        ImportacaoViewModel(
+            arquivo: arquivo,
+            importar: ImportarDocumento(importador: WebDietImportador(taco: alimentos)),
+            confirmar: ConfirmarImportacao(presets: presets, metas: metas, avaliacoes: avaliacoes, saude: saude)
         )
     }
 }

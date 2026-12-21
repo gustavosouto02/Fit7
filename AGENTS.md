@@ -17,6 +17,7 @@ Referências de design (fonte da verdade visual):
 - Pacote local `Fit7Kit` (SPM) com um target por módulo. O projeto Xcode tem só o app e o widget.
 - Testes: Swift Testing, só os que passam na política abaixo. Sem testes de UI nem snapshots.
 - Backend: `fit7-proxy` (repositório à parte) chama o Gemini com structured output. A chave nunca fica no app.
+- PDFs da nutri (WebDiet): lidos no aparelho (`LeitorDeDocumentoClient` com PDFKit/Vision + `WebDietParser`), sem IA e sem rede. A IA fica só para o registro por texto, foto e voz.
 
 ## Módulos e regra de dependência
 
@@ -64,7 +65,7 @@ Rode `swift test` antes de dizer que terminou.
 1. Orçamento semanal = meta diária × 7. Média atual usa só dias fechados com registro; dia esquecido é neutro (vale a meta no orçamento).
 2. Calorias de treino entram no déficit real; **nunca** aumentam a meta.
 3. Kcal e macros vêm da TACO (ou Open Food Facts). A IA só sugere alimento e gramas.
-4. Todo resultado da IA (texto, foto, voz, PDF) passa por revisão antes de gravar.
+4. Todo resultado de leitura automática (IA por texto, foto e voz; leitor do PDF) passa por revisão antes de gravar.
 5. Navegação: abas Diário (inicial) · Semana · Ajustes. O + flutuante existe só no Diário.
 6. O app é **sempre escuro**. Não existe tema claro: nada de código, preview ou ajuste para ele.
 7. "Menos é mais": um número principal por card, detalhe um toque adiante, sem rodapé explicativo.

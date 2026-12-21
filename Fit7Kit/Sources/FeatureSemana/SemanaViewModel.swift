@@ -51,12 +51,20 @@ public final class SemanaViewModel {
     }
 
     public private(set) var estado: Estado = .carregando
+    /// Avaliações da nutri; `nil` sem nenhuma importada (o card some).
+    public private(set) var evolucao: EvolucaoTela?
     private let obterResumo: ObterResumoSemana
     private let conectarSaude: ConectarSaude
+    private let obterEvolucao: ObterEvolucao?
 
-    public init(obterResumo: ObterResumoSemana, conectarSaude: ConectarSaude = ConectarSaude(permissao: nil)) {
+    public init(
+        obterResumo: ObterResumoSemana,
+        conectarSaude: ConectarSaude = ConectarSaude(permissao: nil),
+        obterEvolucao: ObterEvolucao? = nil
+    ) {
         self.obterResumo = obterResumo
         self.conectarSaude = conectarSaude
+        self.obterEvolucao = obterEvolucao
     }
 
     public var podeConectarSaude: Bool { conectarSaude.disponivel }
@@ -67,6 +75,10 @@ public final class SemanaViewModel {
         } catch {
             Log.logger("semana").error("Falha ao carregar a semana: \(error.localizedDescription, privacy: .public)")
             estado = .erro
+        }
+        // Evolução é à parte: falhar aqui não derruba a semana.
+        if let obterEvolucao {
+            evolucao = await (try? obterEvolucao()).flatMap(EvolucaoTela.montar)
         }
     }
 
