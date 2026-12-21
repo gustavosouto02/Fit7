@@ -17,10 +17,17 @@ final class AppContainer {
     private let presets: any PresetRepository
     private let alimentos: TacoAlimentoRepository
     private let produtos: OpenFoodFactsProdutoRepository
+    /// Apple Saúde; `nil` onde o HealthKit não existe.
+    private let saude: (any GastoEnergeticoProvider & PermissaoDeSaude)?
 
     init() {
         alimentos = TacoAlimentoRepository()
         produtos = OpenFoodFactsProdutoRepository()
+        #if canImport(HealthKit)
+        saude = HealthKitGastoProvider()
+        #else
+        saude = nil
+        #endif
         do {
             let container = try Fit7Persistencia.container()
             registros = SwiftDataRegistroRepository.criar(container: container)
@@ -63,6 +70,10 @@ final class AppContainer {
         )
     }
 
+    var conectarSaude: ConectarSaude {
+        ConectarSaude(permissao: saude)
+    }
+
     func presetsViewModel() -> PresetsViewModel {
         PresetsViewModel(gerenciar: GerenciarPresets(presets: presets))
     }
@@ -73,6 +84,6 @@ final class AppContainer {
     }
 
     func semanaViewModel() -> SemanaViewModel {
-        SemanaViewModel(obterResumo: ObterResumoSemana(registros: registros, metas: metas))
+        SemanaViewModel(obterResumo: ObterResumoSemana(registros: registros, metas: metas, gasto: saude))
     }
 }

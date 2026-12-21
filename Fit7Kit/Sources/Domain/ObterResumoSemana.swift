@@ -27,7 +27,9 @@ public struct ObterResumoSemana: Sendable {
         let semana = Semana.intervalo(contendo: agora, inicioSemana: metasAtuais.inicioSemana, calendario: calendario)
 
         let itens = try await registros.itens(de: semana.start, ate: semana.end)
-        let gastos = try await gasto?.gasto(de: semana.start, ate: agora) ?? []
+        // Sem permissão ou sem Apple Saúde, o gasto vem todo da TMB.
+        let doSaude = await (try? gasto?.gasto(de: semana.start, ate: agora)) ?? []
+        let gastos = Semana.comTMB(doSaude, semana: semana, agora: agora, tmb: metasAtuais.tmb, calendario: calendario)
         let dias = Semana.dias(itens: itens, gastos: gastos, calendario: calendario)
 
         let hoje = calendario.startOfDay(for: agora)

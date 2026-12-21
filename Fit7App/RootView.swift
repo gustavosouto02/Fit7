@@ -57,9 +57,13 @@ struct RootView: View {
                 .tabItem { Label("Semana", systemImage: "chart.bar") }
                 .tag(Aba.semana)
 
-            AjustesView(presets: presets, escolherAlimento: EscolherAlimento { aoEscolher in
-                escolha = PedidoDeEscolha(aoEscolher: aoEscolher)
-            })
+            AjustesView(
+                presets: presets,
+                escolherAlimento: EscolherAlimento { aoEscolher in
+                    escolha = PedidoDeEscolha(aoEscolher: aoEscolher)
+                },
+                conectarSaude: container.conectarSaude
+            )
             .tabItem { Label("Ajustes", systemImage: "gearshape") }
             .tag(Aba.ajustes)
         }

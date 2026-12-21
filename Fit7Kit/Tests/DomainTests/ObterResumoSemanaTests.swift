@@ -78,7 +78,9 @@ struct ObterResumoSemanaTests {
         #expect(resumo.mediaAtual == 1850)
         #expect(resumo.metaDeHoje == 1850)
         #expect(resumo.saldoRestante == 12_950 - 1850 - 1850)
-        #expect(resumo.deficitReal == -1850) // o gasto da segunda não entra sem o consumo dela
+        // Segunda (sem registro) fica fora; terça sem Watch usa a TMB (1.780) e hoje, ao meio-dia, metade dela.
+        #expect(resumo.deficitReal == 1780 + 890 - 1850)
+        #expect(resumo.gastoEstimado)
     }
 
     /// O Diário de hoje mostra a mesma meta adaptada da tela Semana (canvas: "740 restam · 1.120 de 1.860").
@@ -95,5 +97,17 @@ struct ObterResumoSemanaTests {
             .registrado(.dentro), .registrado(.atencao), .registrado(.dentro), .hoje, .futuro, .futuro, .futuro,
         ])
         #expect(terca.meta == 1850) // dia passado: a meta diária, não a adaptada
+    }
+
+    /// Sem Watch, o déficit usa a TMB: dias inteiros nos dias fechados e proporcional ao horário hoje.
+    @Test func semWatchODeficitUsaATMB() async throws {
+        let registros = Registros([item(0, kcal: 1800), item(1, kcal: 1700)])
+        let obter = ObterResumoSemana(registros: registros, metas: registros, gasto: nil, relogio: RelogioFixo(data(2, hora: 18)))
+
+        let resumo = try await obter()
+
+        #expect(resumo.gastoTotal == 1780 + 1780 + 1335) // hoje às 18h: 75% da TMB
+        #expect(resumo.deficitReal == 4895 - 3500)
+        #expect(resumo.gastoEstimado)
     }
 }

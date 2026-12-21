@@ -35,15 +35,31 @@ public protocol GastoEnergeticoProvider: Sendable {
 }
 
 public struct GastoDiario: Sendable, Equatable {
+    public enum Fonte: Sendable, Equatable {
+        /// Apple Saúde (Watch ou iPhone).
+        case saude
+        /// Estimado pela TMB, sem dados do Watch.
+        case tmb
+    }
+
     public let data: Date
     public let basal: Double
     public let ativo: Double
+    public let fonte: Fonte
 
-    public init(data: Date, basal: Double, ativo: Double) {
+    public init(data: Date, basal: Double, ativo: Double, fonte: Fonte = .saude) {
         self.data = data
         self.basal = basal
         self.ativo = ativo
+        self.fonte = fonte
     }
+}
+
+/// Acesso de leitura ao Apple Saúde. Implementado no `Data` sobre o HealthKit.
+public protocol PermissaoDeSaude: Sendable {
+    /// `false` em aparelho sem Apple Saúde (iPad, Mac).
+    var disponivel: Bool { get }
+    func pedirAcesso() async throws
 }
 
 /// "Agora" injetável, para testes. Casos de uso nunca chamam `Date()`.
@@ -59,4 +75,19 @@ public struct RelogioDoSistema: Relogio {
 public struct RelogioFixo: Relogio {
     public let agora: Date
     public init(_ agora: Date) { self.agora = agora }
+}
+
+/// Pede acesso ao Apple Saúde (Ajustes e o estado "sem Watch" da Semana).
+public struct ConectarSaude: Sendable {
+    private let permissao: (any PermissaoDeSaude)?
+
+    public init(permissao: (any PermissaoDeSaude)?) {
+        self.permissao = permissao
+    }
+
+    public var disponivel: Bool { permissao?.disponivel ?? false }
+
+    public func callAsFunction() async throws {
+        try await permissao?.pedirAcesso()
+    }
 }
