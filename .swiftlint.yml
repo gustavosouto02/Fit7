@@ -1,0 +1,25 @@
+included:
+  - Fit7App
+  - Fit7Kit/Sources
+  - Fit7Kit/Tests
+excluded:
+  - Fit7Kit/.build
+
+line_length:
+  warning: 140
+  error: 180
+identifier_name:
+  min_length: 1
+
+custom_rules:
+  sem_print:
+    name: "Sem print"
+    regex: '\bprint\('
+    message: "Use Log.logger(_:) do Core em vez de print."
+    severity: error
+  feature_sem_data:
+    name: "Feature não importa Data nem Infrastructure"
+    included: "Fit7Kit/Sources/Feature.*"
+    regex: '^import (Data|Infrastructure)$'
+    message: "Features só importam Domain, DesignSystem e Core. Peça um caso de uso ao Domain."
+    severity: error

@@ -1,0 +1,46 @@
+import Foundation
+
+/// Consumo e gasto de um dia. Valores em kcal.
+public struct Dia: Sendable, Equatable, Identifiable {
+    public var id: Date { data }
+    public let data: Date
+    public var consumo: Double
+    /// Gasto em repouso (HealthKit `basalEnergyBurned`).
+    public var basal: Double
+    /// Gasto ativo (HealthKit `activeEnergyBurned`). Nunca aumenta a meta.
+    public var ativo: Double
+
+    public init(data: Date, consumo: Double, basal: Double = 0, ativo: Double = 0) {
+        self.data = data
+        self.consumo = consumo
+        self.basal = basal
+        self.ativo = ativo
+    }
+
+    public var gasto: Double { basal + ativo }
+}
+
+/// Metas do usuário.
+public struct Metas: Sendable, Equatable {
+    public var metaDiaria: Double
+    /// 1 = domingo … 7 = sábado (`Calendar.weekday`). Padrão: segunda.
+    public var inicioSemana: Int
+
+    public init(metaDiaria: Double, inicioSemana: Int = 2) {
+        self.metaDiaria = metaDiaria
+        self.inicioSemana = inicioSemana
+    }
+
+    public var orcamentoSemanal: Double { metaDiaria * 7 }
+}
+
+public enum StatusDia: Sendable, Equatable {
+    case dentro, atencao, acima
+}
+
+public enum StatusSemana: Sendable, Equatable {
+    case dentro, atencao, acima
+}
+
+/// Gordura corporal equivalente a 1 kg, em kcal.
+public let kcalPorKgDeGordura: Double = 7_700
