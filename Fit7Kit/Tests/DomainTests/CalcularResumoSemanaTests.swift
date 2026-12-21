@@ -79,8 +79,8 @@ struct CalcularResumoSemanaTests {
         let resumo = calcular(metas: metas, diasFechados: [segundaEsquecida] + fechados.dropFirst(), hoje: hoje)
 
         // Segunda vale a meta (1850) no orçamento e fica fora da média.
-        #expect(resumo.metaDeHoje == (12_950 - 1850 - 2090 - 1640) / 4)
-        #expect(resumo.mediaAtual == (2090 + 1640) / 2)
+        #expect(resumo.metaDeHoje == 1842.5) // (12.950 − 1.850 − 2.090 − 1.640) ÷ 4
+        #expect(resumo.mediaAtual == 1865) // (2.090 + 1.640) ÷ 2
         #expect(resumo.diasSemRegistro == 1)
     }
 
