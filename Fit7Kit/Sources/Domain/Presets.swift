@@ -1,5 +1,20 @@
 import Foundation
 
+/// Substituição que a nutricionista liberou para um item do plano ("Opções de substituição").
+public struct Troca: Sendable, Equatable, Hashable {
+    public let nome: String
+    /// Medida caseira como a nutri escreveu ("2 Fatia(s)").
+    public let medida: String
+    /// Gramas da nutri; nunca recalculadas para bater kcal.
+    public let gramas: Double?
+
+    public init(nome: String, medida: String, gramas: Double?) {
+        self.nome = nome
+        self.medida = medida
+        self.gramas = gramas
+    }
+}
+
 /// Um item guardado num preset: nutrientes já calculados para as gramas, como no registro.
 public struct ItemDoPreset: Sendable, Equatable, Identifiable {
     public let id: UUID
@@ -8,13 +23,30 @@ public struct ItemDoPreset: Sendable, Equatable, Identifiable {
     public var gramas: Double
     /// Nutrientes por 100 g, para recalcular quando as gramas mudam.
     public var porCemGramas: Nutrientes
+    /// Medida caseira do plano ("2 Colher(es) de arroz cheia(s)"); `nil` em preset manual.
+    public var medida: String?
+    public var trocas: [Troca]
+    /// `true` quando o nome do plano não casou com nenhum alimento da TACO (kcal precisa de revisão).
+    public var estimado: Bool
 
-    public init(id: UUID = UUID(), nome: String, alimentoID: String?, gramas: Double, porCemGramas: Nutrientes) {
+    public init(
+        id: UUID = UUID(),
+        nome: String,
+        alimentoID: String?,
+        gramas: Double,
+        porCemGramas: Nutrientes,
+        medida: String? = nil,
+        trocas: [Troca] = [],
+        estimado: Bool = false
+    ) {
         self.id = id
         self.nome = nome
         self.alimentoID = alimentoID
         self.gramas = gramas
         self.porCemGramas = porCemGramas
+        self.medida = medida
+        self.trocas = trocas
+        self.estimado = estimado
     }
 
     public init(alimento: Alimento, gramas: Double) {
@@ -106,7 +138,8 @@ public struct RegistrarPreset: Sendable {
                 nome: item.nome,
                 alimentoID: item.alimentoID,
                 gramas: item.gramas,
-                nutrientes: item.nutrientes
+                nutrientes: item.nutrientes,
+                estimado: item.estimado
             )
         }
         try await registros.salvar(itens)

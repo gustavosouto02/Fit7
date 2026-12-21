@@ -95,6 +95,42 @@ public actor TacoAlimentoRepository: AlimentoRepository {
         return porID[id]
     }
 
+    /// Alimento da TACO mais parecido com um nome escrito por gente ("Peito de frango sem pele grelhado").
+    /// `nil` quando nada cobre pelo menos 60% das palavras e a palavra principal.
+    public func melhorCorrespondencia(_ nome: String) throws -> Alimento? {
+        let palavras = Self.palavrasRelevantes(nome)
+        guard let principal = palavras.first else { return nil }
+        let pedidas = Set(palavras)
+        let minimo = Int((Double(pedidas.count) * 0.6).rounded(.up))
+
+        var melhor: (alimento: Alimento, nota: Double)?
+        for entrada in try carregar() {
+            let daTaco = Set(entrada.palavras.filter { !Self.palavrasVazias.contains($0) })
+            let comuns = pedidas.intersection(daTaco)
+            guard comuns.contains(principal), comuns.count >= minimo else { continue }
+            // Forma concentrada (leite em pó, fruta desidratada) só casa se o nome do plano disser:
+            // 200 ml de leite não podem virar 200 g de leite em pó.
+            guard daTaco.intersection(Self.formasConcentradas).isSubset(of: pedidas) else { continue }
+            // Cobertura do nome pedido, com um desconto por palavra que só a TACO tem.
+            let nota = Double(comuns.count) / Double(pedidas.count) - 0.04 * Double(daTaco.subtracting(pedidas).count)
+            if nota > (melhor?.nota ?? -.infinity) { melhor = (entrada.alimento, nota) }
+        }
+        return melhor?.alimento
+    }
+
+    private static let formasConcentradas: Set<String> = ["po", "desidratado", "desidratada", "condensado", "concentrado", "liofilizado"]
+
+    private static let palavrasVazias: Set<String> = ["de", "da", "do", "das", "dos", "com", "e", "em", "a", "o", "ao", "na", "no", "para"]
+
+    /// Nome sem palavras vazias, com os sinônimos que o WebDiet usa e a TACO não ("arroz branco" = "arroz tipo 1").
+    static func palavrasRelevantes(_ nome: String) -> [String] {
+        var palavras = TextoDeBusca.normalizar(nome).split(separator: " ").map(String.init).filter { !palavrasVazias.contains($0) }
+        if palavras.contains("arroz"), let branco = palavras.firstIndex(of: "branco") {
+            palavras.replaceSubrange(branco ... branco, with: ["tipo", "1"])
+        }
+        return palavras
+    }
+
     private func carregar() throws -> [Entrada] {
         if let indice { return indice }
         guard let url else { throw ErroDaTaco.arquivoAusente }

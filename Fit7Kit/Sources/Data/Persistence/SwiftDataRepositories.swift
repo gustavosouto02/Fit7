@@ -101,3 +101,39 @@ public actor SwiftDataPresetRepository: PresetRepository {
         try modelContext.save()
     }
 }
+
+/// Avaliações da nutri no SwiftData; a mesma data substitui a anterior.
+@ModelActor
+public actor SwiftDataAvaliacaoRepository: AvaliacaoRepository {
+    public static func criar(container: ModelContainer) -> SwiftDataAvaliacaoRepository {
+        SwiftDataAvaliacaoRepository(modelContainer: container)
+    }
+
+    public func todas() async throws -> [Avaliacao] {
+        try modelContext.fetch(FetchDescriptor<AvaliacaoRecord>(sortBy: [SortDescriptor(\.data)])).map { record in
+            Avaliacao(
+                data: record.data,
+                pesoKg: record.pesoKg,
+                gorduraPercentual: record.gorduraPercentual,
+                massaGordaKg: record.massaGordaKg,
+                massaMagraKg: record.massaMagraKg,
+                cinturaCm: record.cinturaCm
+            )
+        }
+    }
+
+    public func salvar(_ avaliacoes: [Avaliacao]) async throws {
+        for avaliacao in avaliacoes {
+            let data = avaliacao.data
+            let record = try modelContext.fetch(FetchDescriptor<AvaliacaoRecord>(predicate: #Predicate { $0.data == data })).first
+                ?? AvaliacaoRecord(data: data)
+            record.pesoKg = avaliacao.pesoKg
+            record.gorduraPercentual = avaliacao.gorduraPercentual
+            record.massaGordaKg = avaliacao.massaGordaKg
+            record.massaMagraKg = avaliacao.massaMagraKg
+            record.cinturaCm = avaliacao.cinturaCm
+            modelContext.insert(record)
+        }
+        try modelContext.save()
+    }
+}

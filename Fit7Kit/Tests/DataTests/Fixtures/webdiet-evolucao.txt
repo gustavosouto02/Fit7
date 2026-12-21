@@ -1,0 +1,61 @@
+Nome: Paciente Exemplo
+Gráfico de evolução da composição corporal
+Parâmetro
+10/03/2026
+12/05/2026
+15/07/2026
+-
+-
+Peso atual (Kg)
+78.4
+77.1 ↓ (-1.3)
+75 ↓ (-2.1)
+-
+-
+Altura atual (cm)
+168
+168
+168
+-
+-
+Índice de Massa Corporal (Kg/m2)
+27.8
+27.3 ↓ (-0.5)
+26.6 ↓ (-0.7)
+-
+-
+Percentual de Gordura (%)
+24.5
+23 ↓ (-1.5)
+21.2 ↓ (-1.8)
+-
+-
+Massa de gordura (Kg)
+19.2
+17.7 ↓ (-1.5)
+15.9 ↓ (-1.8)
+-
+-
+Massa livre de gordura (Kg)
+59.2
+59.4 ↑ (+0.2)
+59.1 ↓ (-0.3)
+-
+-
+:
+https://paciente.me/evolucao_antropometria.php?id=000000000000
+16/07/2026, 09 12
+Página 1 de 2
+Medidas antropométricas
+Circunferência da Cintura (cm)
+88
+86.5 ↓ (-1.5)
+84 ↓ (-2.5)
+-
+-
+Circunferência do Quadril (cm)
+101
+100 ↓ (-1)
+99 ↓ (-1)
+-
+-
