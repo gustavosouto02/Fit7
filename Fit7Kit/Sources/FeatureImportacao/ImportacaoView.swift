@@ -195,7 +195,7 @@ private struct DocumentoDeExemplo: ImportadorDeDocumento, PresetRepository, Meta
     func todas() async throws -> [Avaliacao] { [] }
     func salvar(_: [Avaliacao]) async throws {}
 
-    static func viewModel(_ documento: DocumentoImportado) -> ImportacaoViewModel {
+    @MainActor static func viewModel(_ documento: DocumentoImportado) -> ImportacaoViewModel {
         let exemplo = DocumentoDeExemplo(documento: documento)
         return ImportacaoViewModel(
             arquivo: URL(filePath: "/tmp/planejamento.pdf"),
