@@ -23,6 +23,8 @@ final class AppContainer {
     private let saude: (any GastoEnergeticoProvider & PermissaoDeSaude & EscritaDeSaude)?
     /// IA pelo `fit7-proxy`; `nil` enquanto `FIT7_PROXY_URL` não estiver preenchido.
     private let analisador: (any AnalisadorDeRefeicao)?
+    /// Medidas caseiras (IBGE, plano, rótulo) e a última usada por alimento.
+    private let obterMedidas = ObterMedidas(base: MedidasIBGERepository(), preferencia: PreferenciaDeMedidaNoUserDefaults())
 
     init() {
         alimentos = TacoAlimentoRepository()
@@ -57,7 +59,8 @@ final class AppContainer {
             obterDiario: ObterDiario(registros: registros, metas: metas),
             presets: GerenciarPresets(presets: presets),
             registrarPreset: RegistrarPreset(registros: registros),
-            editar: EditarDiario(registros: registros)
+            editar: EditarDiario(registros: registros),
+            obterMedidas: obterMedidas
         )
     }
 
@@ -65,7 +68,7 @@ final class AppContainer {
     func registroViewModel(
         dia: Date,
         refeicao: Refeicao,
-        aoEscolher: (@MainActor (Alimento, Double) -> Void)? = nil
+        aoEscolher: (@MainActor (Alimento, Quantidade) -> Void)? = nil
     ) -> RegistroViewModel {
         RegistroViewModel(
             dia: dia,
@@ -79,9 +82,11 @@ final class AppContainer {
                 AnaliseViewModel(
                     analisar: AnalisarRefeicao(analisador: analisador, casador: alimentos),
                     registrar: RegistrarRevisao(registros: registros),
-                    presets: GerenciarPresets(presets: presets)
+                    presets: GerenciarPresets(presets: presets),
+                    obterMedidas: obterMedidas
                 )
             },
+            obterMedidas: obterMedidas,
             aoEscolher: aoEscolher
         )
     }
@@ -91,7 +96,7 @@ final class AppContainer {
     }
 
     func presetsViewModel() -> PresetsViewModel {
-        PresetsViewModel(gerenciar: GerenciarPresets(presets: presets))
+        PresetsViewModel(gerenciar: GerenciarPresets(presets: presets), obterMedidas: obterMedidas)
     }
 
     /// Carrega a TACO em segundo plano para a primeira busca já ser instantânea.

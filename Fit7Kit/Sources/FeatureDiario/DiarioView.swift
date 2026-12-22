@@ -21,6 +21,19 @@ public struct DiarioView: View {
         .overlay(alignment: .bottomTrailing) { botaoAdicionar }
         .overlay(alignment: .bottom) { faixaDesfazer }
         .task { await viewModel.aoAparecer() }
+        .sheet(item: $viewModel.editando) { edicao in
+            FolhaDeQuantidade(
+                titulo: edicao.nome,
+                detalhe: "Quantidade",
+                porCemGramas: edicao.porCemGramas,
+                opcoes: edicao.opcoes,
+                botao: "Salvar"
+            ) { quantidade in
+                Task { await viewModel.mudouQuantidade(edicao.id, para: quantidade) }
+            }
+            .presentationDetents([.medium, .large])
+            .presentationBackground(Color.fit7.bgElevated)
+        }
     }
 
     @ViewBuilder private var conteudo: some View {
@@ -98,19 +111,28 @@ public struct DiarioView: View {
         .accessibilityHint("Toque e segure para repetir a refeição de ontem.")
 
         if aberta {
-            ForEach(secao.linhas) { linha in
-                FoodRow(linha.nome, gramas: linha.gramas, kcal: linha.kcal, estimado: linha.estimado)
-                    .listRowBackground(Color.fit7.bgSurface)
-                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                        Button("Apagar", systemImage: "trash", role: .destructive) {
-                            Task { await viewModel.apagou(linha.id) }
-                        }
-                        Button("Duplicar", systemImage: "plus.square.on.square") {
-                            Task { await viewModel.duplicou(linha.id) }
-                        }
-                        .tint(Color.fit7.bgFillPressed)
-                    }
+            ForEach(secao.linhas) { linha in linhaDoItem(linha) }
+        }
+    }
+
+    private func linhaDoItem(_ linha: DiarioTela.Linha) -> some View {
+        FoodRow(
+            linha.nome,
+            gramas: linha.gramas,
+            kcal: linha.kcal,
+            detalhe: linha.medida,
+            estimado: linha.estimado,
+            aoTocarGramas: { Task { await viewModel.tocouQuantidade(linha.id) } }
+        )
+        .listRowBackground(Color.fit7.bgSurface)
+        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+            Button("Apagar", systemImage: "trash", role: .destructive) {
+                Task { await viewModel.apagou(linha.id) }
             }
+            Button("Duplicar", systemImage: "plus.square.on.square") {
+                Task { await viewModel.duplicou(linha.id) }
+            }
+            .tint(Color.fit7.bgFillPressed)
         }
     }
 

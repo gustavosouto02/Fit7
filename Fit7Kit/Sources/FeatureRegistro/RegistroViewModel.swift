@@ -38,8 +38,10 @@ public final class RegistroViewModel {
     /// Sem rede ou Open Food Facts fora: a busca segue só com a TACO.
     public private(set) var produtosIndisponiveis = false
     public private(set) var aviso: String?
-    public private(set) var selecionado: Alimento?
-    public var gramas = 100
+    /// Alimento tocado na Busca: abre a folha de quantidade.
+    public var selecionado: Alimento?
+    /// Medidas do alimento selecionado e a quantidade que já vem marcada.
+    public private(set) var opcoes: OpcoesDeQuantidade?
     public private(set) var salvando = false
     /// Vira `true` depois de gravar; a tela fecha o sheet.
     public private(set) var concluido = false
@@ -55,9 +57,10 @@ public final class RegistroViewModel {
     private let registrarItens: RegistrarItens
     private let gerenciarPresets: GerenciarPresets
     private let registrarPreset: RegistrarPreset
-    private let aoEscolher: (@MainActor (Alimento, Double) -> Void)?
+    private let obterMedidas: ObterMedidas?
+    private let aoEscolher: (@MainActor (Alimento, Quantidade) -> Void)?
 
-    /// - Parameter aoEscolher: modo "escolher alimento" (editor de preset): devolve o alimento e as gramas sem gravar no diário.
+    /// - Parameter aoEscolher: modo "escolher alimento" (editor de preset): devolve o alimento e a quantidade sem gravar no diário.
     public init(
         dia: Date,
         refeicao: Refeicao,
@@ -67,7 +70,8 @@ public final class RegistroViewModel {
         gerenciarPresets: GerenciarPresets,
         registrarPreset: RegistrarPreset,
         analise: AnaliseViewModel? = nil,
-        aoEscolher: (@MainActor (Alimento, Double) -> Void)? = nil
+        obterMedidas: ObterMedidas? = nil,
+        aoEscolher: (@MainActor (Alimento, Quantidade) -> Void)? = nil
     ) {
         self.dia = dia
         self.refeicao = refeicao
@@ -76,6 +80,7 @@ public final class RegistroViewModel {
         self.registrarItens = registrarItens
         self.gerenciarPresets = gerenciarPresets
         self.registrarPreset = registrarPreset
+        self.obterMedidas = obterMedidas
         self.aoEscolher = aoEscolher
         self.analise = aoEscolher == nil ? analise : nil
         // Com IA, o sheet abre no Texto (o jeito mais rápido); sem ela, na Busca.
@@ -127,7 +132,7 @@ public final class RegistroViewModel {
     public func leuCodigoDeBarras(_ codigo: String) async {
         switch await porCodigoDeBarras(codigo) {
         case let .encontrado(alimento):
-            escolheu(alimento)
+            await escolheu(alimento)
         case .naoEncontrado:
             aviso = "Produto não encontrado. Busque pelo nome."
         case .semConexao:
@@ -153,41 +158,41 @@ public final class RegistroViewModel {
         concluido = true
     }
 
-    public func escolheu(_ alimento: Alimento) {
+    public func escolheu(_ alimento: Alimento) async {
         if let trocando {
             analise?.trocou(trocando, por: alimento)
             desistiuDeTrocar()
             return
         }
+        let extras = alimento.porcao.map { [$0] } ?? []
+        opcoes = await obterMedidas?(alimentoID: alimento.id, extras: extras)
+            ?? OpcoesDeQuantidade(medidas: extras, inicial: .gramas(100))
         selecionado = alimento
-        gramas = 100
     }
 
     public func desistiu() {
         selecionado = nil
     }
 
-    public var kcalDoSelecionado: Double {
-        (selecionado?.porCemGramas.kcal ?? 0) * Double(gramas) / 100
-    }
-
-    /// "Adicionar ao Almoço · 159 kcal"
+    /// "Adicionar ao Almoço" (ou "ao preset" no modo escolha); a kcal fica na folha.
     public var tituloDoBotao: String {
-        let destino = modoEscolha ? "preset" : refeicao.titulo
-        return "Adicionar ao \(destino) · \(Formatadores.kcal(kcalDoSelecionado)) kcal"
+        "Adicionar ao \(modoEscolha ? "preset" : refeicao.titulo)"
     }
 
-    public func adicionar() async {
+    public func adicionar(_ quantidade: Quantidade) async {
         guard let selecionado, !salvando else { return }
+        await obterMedidas?.lembrar(quantidade, de: selecionado.id)
         if let aoEscolher {
-            aoEscolher(selecionado, Double(gramas))
+            aoEscolher(selecionado, quantidade)
+            self.selecionado = nil
             concluido = true
             return
         }
         salvando = true
         defer { salvando = false }
         do {
-            try await registrarItens(selecionado, gramas: Double(gramas), refeicao: refeicao, dia: dia)
+            try await registrarItens(selecionado, quantidade: quantidade, refeicao: refeicao, dia: dia)
+            self.selecionado = nil
             concluido = true
         } catch {
             Log.logger("registro").error("Falha ao registrar: \(error.localizedDescription, privacy: .public)")

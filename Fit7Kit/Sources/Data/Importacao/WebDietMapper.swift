@@ -32,7 +32,8 @@ enum WebDietMapper {
                     // A medida da nutri vira a quantidade do item: "1 × 2 Colher(es) de arroz cheia(s)" = 90 g.
                     quantidade: item.gramas > 0 && !item.medida.isEmpty
                         ? Quantidade(numero: 1, medida: Medida(nome: item.medida, gramas: item.gramas, origem: .plano))
-                        : nil
+                        : nil,
+                    gramasDoPlano: item.gramas > 0 ? item.gramas : nil
                 )
             }
             estimarSemCorrespondencia(&itens, kcalDaRefeicao: refeicao.kcalDoRelatorio)

@@ -20,7 +20,7 @@ struct RootView: View {
     /// Busca aberta pelo editor de preset: devolve o alimento em vez de gravar.
     private struct PedidoDeEscolha: Identifiable {
         let id = UUID()
-        let aoEscolher: @MainActor (Alimento, Double) -> Void
+        let aoEscolher: @MainActor (Alimento, Quantidade) -> Void
     }
 
     private struct ArquivoImportado: Identifiable {

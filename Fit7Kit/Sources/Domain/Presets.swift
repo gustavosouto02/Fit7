@@ -30,6 +30,9 @@ public struct ItemDoPreset: Sendable, Equatable, Identifiable {
     public var estimado: Bool
     /// Medida caseira escolhida no editor; `nil` = só gramas.
     public var quantidade: Quantidade?
+    /// Gramas que a nutri escreveu junto da medida, para a medida do plano continuar certa
+    /// depois que a pessoa troca o item para gramas.
+    public var gramasDoPlano: Double?
 
     public init(
         id: UUID = UUID(),
@@ -40,7 +43,8 @@ public struct ItemDoPreset: Sendable, Equatable, Identifiable {
         medida: String? = nil,
         trocas: [Troca] = [],
         estimado: Bool = false,
-        quantidade: Quantidade? = nil
+        quantidade: Quantidade? = nil,
+        gramasDoPlano: Double? = nil
     ) {
         self.id = id
         self.nome = nome
@@ -51,6 +55,7 @@ public struct ItemDoPreset: Sendable, Equatable, Identifiable {
         self.trocas = trocas
         self.estimado = estimado
         self.quantidade = quantidade
+        self.gramasDoPlano = gramasDoPlano
     }
 
     public init(alimento: Alimento, gramas: Double) {
@@ -59,11 +64,10 @@ public struct ItemDoPreset: Sendable, Equatable, Identifiable {
 
     public var nutrientes: Nutrientes { porCemGramas.paraGramas(gramas) }
 
-    /// A medida que a nutri escreveu, como opção na tela de quantidade. O importador grava a
-    /// quantidade do plano junto; preset antigo, sem ela, usa as gramas atuais.
+    /// A medida que a nutri escreveu, como opção na tela de quantidade. Preset importado antes
+    /// das medidas, sem `gramasDoPlano`, usa as gramas atuais.
     public var medidaDoPlano: Medida? {
-        if let medida = quantidade?.medida, medida.origem == .plano { return medida }
-        return medida.map { Medida(nome: $0, gramas: gramas, origem: .plano) }
+        medida.map { Medida(nome: $0, gramas: gramasDoPlano ?? gramas, origem: .plano) }
     }
 }
 

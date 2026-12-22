@@ -17,6 +17,7 @@ struct ItemDoPresetDTO: Codable, Sendable {
     let estimado: Bool?
     // Medida caseira escolhida no editor ou vinda do plano: opcional, presets antigos não têm.
     let quantidade: QuantidadeDTO?
+    let gramasDoPlano: Double?
 
     struct QuantidadeDTO: Codable, Sendable {
         let numero: Double
@@ -51,7 +52,8 @@ enum PresetMapper {
                 estimado: dto.estimado ?? false,
                 quantidade: dto.quantidade.flatMap {
                     QuantidadeMapper.toDomain(numero: $0.numero, nome: $0.medida, gramas: $0.gramas, origem: $0.origem)
-                }
+                },
+                gramasDoPlano: dto.gramasDoPlano
             )
         }
         return Preset(

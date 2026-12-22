@@ -11,9 +11,23 @@ public final class PresetsViewModel {
     public private(set) var carregou = false
 
     private let gerenciar: GerenciarPresets
+    private let obterMedidas: ObterMedidas?
 
-    public init(gerenciar: GerenciarPresets) {
+    public init(gerenciar: GerenciarPresets, obterMedidas: ObterMedidas? = nil) {
         self.gerenciar = gerenciar
+        self.obterMedidas = obterMedidas
+    }
+
+    /// Medidas de um item do preset: a do plano da nutri primeiro, depois as do IBGE.
+    func opcoes(para item: ItemDoPreset) async -> OpcoesDeQuantidade {
+        let atual = item.quantidade ?? .gramas(item.gramas)
+        let extras = ([item.medidaDoPlano, item.quantidade?.medida] as [Medida?]).compactMap(\.self)
+        return await obterMedidas?(alimentoID: item.alimentoID, extras: extras, atual: atual)
+            ?? OpcoesDeQuantidade(medidas: extras, inicial: atual)
+    }
+
+    func lembrar(_ quantidade: Quantidade, de item: ItemDoPreset) async {
+        await obterMedidas?.lembrar(quantidade, de: item.alimentoID)
     }
 
     public func aoAparecer() async {
