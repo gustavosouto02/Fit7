@@ -21,9 +21,14 @@ final class AppContainer {
     private let produtos: OpenFoodFactsProdutoRepository
     /// Apple Saúde; `nil` onde o HealthKit não existe.
     private let saude: (any GastoEnergeticoProvider & PermissaoDeSaude & EscritaDeSaude)?
+    /// IA pelo `fit7-proxy`; `nil` enquanto `FIT7_PROXY_URL` não estiver preenchido.
+    private let analisador: (any AnalisadorDeRefeicao)?
 
     init() {
         alimentos = TacoAlimentoRepository()
+        analisador = ProxyAnalisadorDeRefeicao.doAparelho(
+            endereco: Bundle.main.object(forInfoDictionaryKey: "Fit7ProxyURL") as? String
+        )
         produtos = OpenFoodFactsProdutoRepository()
         #if canImport(HealthKit)
         saude = HealthKitGastoProvider()
@@ -70,6 +75,13 @@ final class AppContainer {
             registrarItens: RegistrarItens(registros: registros),
             gerenciarPresets: GerenciarPresets(presets: presets),
             registrarPreset: RegistrarPreset(registros: registros),
+            analise: analisador.map { analisador in
+                AnaliseViewModel(
+                    analisar: AnalisarRefeicao(analisador: analisador, casador: alimentos),
+                    registrar: RegistrarRevisao(registros: registros),
+                    presets: GerenciarPresets(presets: presets)
+                )
+            },
             aoEscolher: aoEscolher
         )
     }

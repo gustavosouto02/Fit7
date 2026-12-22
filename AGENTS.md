@@ -16,7 +16,7 @@ Referências de design (fonte da verdade visual):
 - iOS 17+, Swift 6 (strict concurrency), SwiftUI, SwiftData, Swift Charts, HealthKit, VisionKit, PDFKit, Speech, WidgetKit, StoreKit 2.
 - Pacote local `Fit7Kit` (SPM) com um target por módulo. O projeto Xcode tem só o app e o widget.
 - Testes: Swift Testing, só os que passam na política abaixo. Sem testes de UI nem snapshots.
-- Backend: `fit7-proxy` (repositório à parte) chama o Gemini com structured output. A chave nunca fica no app.
+- Backend: `fit7-proxy` (repositório à parte, Cloudflare Workers) chama o Gemini com structured output. Só aceita pedidos assinados pelo App Attest e tem limite diário por aparelho. A chave nunca fica no app; o endereço vem do build setting `FIT7_PROXY_URL`.
 - PDFs da nutri (WebDiet): lidos no aparelho (`LeitorDeDocumentoClient` com PDFKit/Vision + `WebDietParser`), sem IA e sem rede. A IA fica só para o registro por texto, foto e voz.
 
 ## Módulos e regra de dependência

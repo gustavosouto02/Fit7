@@ -44,6 +44,11 @@ public final class RegistroViewModel {
     /// Vira `true` depois de gravar; a tela fecha o sheet.
     public private(set) var concluido = false
     public private(set) var presets: [Preset] = []
+    /// Texto e Foto; `nil` quando a IA não está configurada (sem `Fit7ProxyURL`).
+    public let analise: AnaliseViewModel?
+    /// Item da revisão que a pessoa está trocando pela Busca.
+    public private(set) var trocando: ItemEmRevisao.ID?
+    private var modoAntesDeTrocar: Modo = .texto
 
     private let buscarAlimentos: BuscarAlimentos
     private let porCodigoDeBarras: BuscarPorCodigoDeBarras
@@ -61,6 +66,7 @@ public final class RegistroViewModel {
         registrarItens: RegistrarItens,
         gerenciarPresets: GerenciarPresets,
         registrarPreset: RegistrarPreset,
+        analise: AnaliseViewModel? = nil,
         aoEscolher: (@MainActor (Alimento, Double) -> Void)? = nil
     ) {
         self.dia = dia
@@ -71,6 +77,9 @@ public final class RegistroViewModel {
         self.gerenciarPresets = gerenciarPresets
         self.registrarPreset = registrarPreset
         self.aoEscolher = aoEscolher
+        self.analise = aoEscolher == nil ? analise : nil
+        // Com IA, o sheet abre no Texto (o jeito mais rápido); sem ela, na Busca.
+        modo = self.analise == nil ? .busca : .texto
     }
 
     /// Escolhendo um alimento para um preset: só a busca, sem gravar no diário.
@@ -126,7 +135,30 @@ public final class RegistroViewModel {
         }
     }
 
+    /// "Estimado · trocar" na revisão: a Busca escolhe o alimento daquele item.
+    public func trocar(_ id: ItemEmRevisao.ID) {
+        modoAntesDeTrocar = modo
+        trocando = id
+        termo = analise?.itens.first { $0.id == id }?.nomeSugerido ?? ""
+        modo = .busca
+    }
+
+    public func desistiuDeTrocar() {
+        trocando = nil
+        modo = modoAntesDeTrocar
+    }
+
+    public func adicionouDaAnalise() async {
+        guard let analise, await analise.adicionar(refeicao: refeicao, dia: dia) else { return }
+        concluido = true
+    }
+
     public func escolheu(_ alimento: Alimento) {
+        if let trocando {
+            analise?.trocou(trocando, por: alimento)
+            desistiuDeTrocar()
+            return
+        }
         selecionado = alimento
         gramas = 100
     }
