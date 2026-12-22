@@ -89,7 +89,8 @@ enum PresetMapper {
                             origem: $0.origem.rawValue
                         )
                     }
-                }
+                },
+                gramasDoPlano: item.gramasDoPlano
             )
         })
     }
