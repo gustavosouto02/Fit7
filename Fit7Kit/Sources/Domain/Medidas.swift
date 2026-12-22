@@ -67,6 +67,11 @@ public struct OpcoesDeQuantidade: Sendable, Equatable {
     /// Sem "Gramas": a tela sempre mostra Gramas primeiro.
     public let medidas: [Medida]
     public let inicial: Quantidade
+
+    public init(medidas: [Medida], inicial: Quantidade) {
+        self.medidas = medidas
+        self.inicial = inicial
+    }
 }
 
 public struct ObterMedidas: Sendable {
