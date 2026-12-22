@@ -193,6 +193,9 @@ def gerar(caminho, relatorio=False):
     taco = json.loads(TACO.read_text(encoding="utf-8"))["alimentos"]
     medidas, linhas_relatorio = {}, []
     for alimento in taco:
+        # Sem kcal na tabela, o alimento nem entra na base do app.
+        if alimento.get("kcal") is None:
+            continue
         melhor = max(grupos, key=lambda g: pontuar(alimento["nome"], g))
         nota = pontuar(alimento["nome"], melhor)
         if nota < 0.7:
