@@ -58,12 +58,13 @@ public struct RegistrarItens: Sendable {
 
     /// Registra um alimento da base no dia escolhido, no horário de agora.
     @discardableResult
-    public func callAsFunction(_ alimento: Alimento, gramas: Double, refeicao: Refeicao, dia: Date) async throws -> ItemRegistrado {
+    public func callAsFunction(_ alimento: Alimento, quantidade: Quantidade, refeicao: Refeicao, dia: Date) async throws -> ItemRegistrado {
         let item = ItemRegistrado(
             alimento: alimento,
-            gramas: gramas,
+            gramas: quantidade.gramas,
             refeicao: refeicao,
-            data: Horario.combinar(dia: dia, horaDe: relogio.agora)
+            data: Horario.combinar(dia: dia, horaDe: relogio.agora),
+            quantidade: quantidade.medida == nil ? nil : quantidade
         )
         try await registros.salvar([item])
         return item

@@ -4,6 +4,7 @@ import SwiftUI
 /// Swipe (Duplicar/Apagar) é da lista que usa a linha.
 public struct FoodRow: View {
     private let nome: String
+    private let detalhe: String?
     private let gramas: String
     private let kcal: String
     private let estimado: Bool
@@ -14,11 +15,13 @@ public struct FoodRow: View {
         _ nome: String,
         gramas: String,
         kcal: String,
+        detalhe: String? = nil,
         estimado: Bool = false,
         aoTocarGramas: (() -> Void)? = nil,
         aoTocar: (() -> Void)? = nil
     ) {
         self.nome = nome
+        self.detalhe = detalhe
         self.gramas = gramas
         self.kcal = kcal
         self.estimado = estimado
@@ -33,6 +36,12 @@ public struct FoodRow: View {
                     .font(Font.fit7.callout)
                     .foregroundStyle(Color.fit7.textPrimary)
                     .lineLimit(2)
+                if let detalhe {
+                    Text(detalhe)
+                        .font(Font.fit7.caption)
+                        .foregroundStyle(Color.fit7.textSecondary)
+                        .lineLimit(1)
+                }
                 if estimado {
                     StatusBadge("Estimado · trocar", icone: "sparkles", tipo: .atencao)
                 }
@@ -70,7 +79,7 @@ public struct FoodRow: View {
 #Preview("FoodRow") {
     PreviewTemas {
         FoodRow("Frango, peito, sem pele, grelhado", gramas: "100 g", kcal: "159")
-        FoodRow("Arroz, tipo 1, cozido", gramas: "80 g", kcal: "102")
+        FoodRow("Arroz, tipo 1, cozido", gramas: "90 g", kcal: "115", detalhe: "2 × Colher de arroz cheia")
         FoodRow("Asinha de frango frita", gramas: "70 g", kcal: "204", estimado: true)
     }
 }

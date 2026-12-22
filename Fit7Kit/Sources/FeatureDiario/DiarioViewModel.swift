@@ -11,6 +11,8 @@ public struct DiarioTela: Sendable {
         public let id: UUID
         public let nome: String
         public let gramas: String
+        /// "2 × Colher de arroz cheia", quando foi registrado por medida.
+        public let medida: String?
         public let kcal: String
         public let estimado: Bool
     }
@@ -65,20 +67,33 @@ public final class DiarioViewModel {
     private let presets: GerenciarPresets
     private let registrarPreset: RegistrarPreset
     private let editar: EditarDiario
+    private let obterMedidas: ObterMedidas?
     private let relogio: any Relogio
     private var ultimo: Diario?
+
+    /// Item com a folha de quantidade aberta.
+    public struct EdicaoDeQuantidade: Identifiable, Sendable {
+        public let id: ItemRegistrado.ID
+        public let nome: String
+        public let porCemGramas: Nutrientes
+        public let opcoes: OpcoesDeQuantidade
+    }
+
+    public var editando: EdicaoDeQuantidade?
 
     public init(
         obterDiario: ObterDiario,
         presets: GerenciarPresets,
         registrarPreset: RegistrarPreset,
         editar: EditarDiario,
+        obterMedidas: ObterMedidas? = nil,
         relogio: any Relogio = RelogioDoSistema()
     ) {
         self.obterDiario = obterDiario
         self.presets = presets
         self.registrarPreset = registrarPreset
         self.editar = editar
+        self.obterMedidas = obterMedidas
         self.relogio = relogio
         diaSelecionado = Calendar.current.startOfDay(for: relogio.agora)
     }
@@ -114,6 +129,40 @@ public final class DiarioViewModel {
     }
 
     /// Copia a mesma refeição do dia anterior ao escolhido.
+    /// Tocou na quantidade de um item: abre a folha com as medidas do alimento.
+    public func tocouQuantidade(_ linha: DiarioTela.Linha.ID) async {
+        guard let item = item(linha), item.gramas > 0 else { return }
+        let atual = item.quantidade ?? .gramas(item.gramas)
+        let extras = (item.quantidade?.medida).map { [$0] } ?? []
+        let opcoes = await obterMedidas?(alimentoID: item.alimentoID, extras: extras, atual: atual)
+            ?? OpcoesDeQuantidade(medidas: extras, inicial: atual)
+        // Nutrientes por 100 g a partir do que foi gravado: vale também para item estimado ou de produto.
+        let fator = 100 / item.gramas
+        editando = EdicaoDeQuantidade(
+            id: item.id,
+            nome: item.nome,
+            porCemGramas: Nutrientes(
+                kcal: item.nutrientes.kcal * fator,
+                proteina: item.nutrientes.proteina * fator,
+                carboidrato: item.nutrientes.carboidrato * fator,
+                gordura: item.nutrientes.gordura * fator
+            ),
+            opcoes: opcoes
+        )
+    }
+
+    public func mudouQuantidade(_ linha: DiarioTela.Linha.ID, para quantidade: Quantidade) async {
+        editando = nil
+        guard let item = item(linha) else { return }
+        do {
+            try await editar.alterarQuantidade(item, para: quantidade)
+            await obterMedidas?.lembrar(quantidade, de: item.alimentoID)
+            await carregar(reabrir: false)
+        } catch {
+            Log.logger("diario").error("Falha ao mudar a quantidade: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
     public func repetirDeOntem(_ refeicao: Refeicao) async {
         guard let ontem = Calendar.current.date(byAdding: .day, value: -1, to: diaSelecionado) else { return }
         await executar { [self] in
@@ -210,6 +259,10 @@ public final class DiarioViewModel {
                             id: item.id,
                             nome: item.nome,
                             gramas: "\(Formatadores.gramas(item.gramas)) g",
+                            medida: item.quantidade?.medida.map { medida in
+                                let numero = item.quantidade?.numero ?? 1
+                                return numero == 1 ? medida.nome : "\(Formatadores.fracao(numero)) × \(medida.nome)"
+                            },
                             kcal: Formatadores.kcal(item.nutrientes.kcal),
                             estimado: item.estimado
                         )

@@ -19,7 +19,8 @@ public final class AnaliseViewModel {
     public struct Linha: Identifiable, Sendable {
         public let id: UUID
         public let nome: String
-        public let gramas: Int
+        /// "95 g" ou "1½ × Colher de arroz cheia · 68 g".
+        public let quantidade: String
         public let kcal: String
         /// "Estimado · trocar" ou "Escolha o alimento"; `nil` quando casou com confiança.
         public let aviso: String?
@@ -38,12 +39,21 @@ public final class AnaliseViewModel {
     private let analisar: AnalisarRefeicao
     private let registrar: RegistrarRevisao
     private let presets: GerenciarPresets
+    private let obterMedidas: ObterMedidas?
     private var ultimaFoto: Data?
+    /// Item cuja quantidade está aberta na folha, com as medidas dele.
+    public struct EdicaoDeQuantidade: Identifiable, Sendable {
+        public let id: ItemEmRevisao.ID
+        public let opcoes: OpcoesDeQuantidade
+    }
 
-    public init(analisar: AnalisarRefeicao, registrar: RegistrarRevisao, presets: GerenciarPresets) {
+    public var editando: EdicaoDeQuantidade?
+
+    public init(analisar: AnalisarRefeicao, registrar: RegistrarRevisao, presets: GerenciarPresets, obterMedidas: ObterMedidas? = nil) {
         self.analisar = analisar
         self.registrar = registrar
         self.presets = presets
+        self.obterMedidas = obterMedidas
     }
 
     // MARK: Eventos
@@ -77,9 +87,29 @@ public final class AnaliseViewModel {
         itens = []
     }
 
-    public func mudouGramas(_ id: ItemEmRevisao.ID, para gramas: Int) {
+    /// Abre a folha de quantidade do item: medidas do alimento, começando na quantidade dele.
+    public func tocouQuantidade(_ id: ItemEmRevisao.ID) async {
+        guard let item = itens.first(where: { $0.id == id }), let alimento = item.alimento else { return }
+        let atual = item.quantidade ?? .gramas(item.gramas)
+        let extras = ([item.quantidade?.medida, alimento.porcao] as [Medida?]).compactMap(\.self)
+        let opcoes = await obterMedidas?(alimentoID: alimento.id, extras: extras, atual: atual)
+            ?? OpcoesDeQuantidade(medidas: extras, inicial: atual)
+        editando = EdicaoDeQuantidade(id: id, opcoes: opcoes)
+    }
+
+    public func fechouQuantidade() {
+        editando = nil
+    }
+
+    public func mudouQuantidade(_ id: ItemEmRevisao.ID, para quantidade: Quantidade) async {
+        editando = nil
         guard let indice = itens.firstIndex(where: { $0.id == id }) else { return }
-        itens[indice].gramas = Double(gramas)
+        itens[indice].mudar(para: quantidade)
+        await obterMedidas?.lembrar(quantidade, de: itens[indice].alimento?.id)
+    }
+
+    public func item(_ id: ItemEmRevisao.ID) -> ItemEmRevisao? {
+        itens.first { $0.id == id }
     }
 
     public func removeu(_ id: ItemEmRevisao.ID) {
@@ -130,7 +160,11 @@ public final class AnaliseViewModel {
             Linha(
                 id: item.id,
                 nome: item.nomeSugerido,
-                gramas: Int(item.gramas.rounded()),
+                quantidade: Formatadores.quantidade(
+                    numero: item.quantidade?.numero ?? item.gramas,
+                    medida: item.quantidade?.medida?.nome,
+                    gramas: item.gramas
+                ),
                 kcal: item.alimento == nil ? "—" : Formatadores.kcal(item.nutrientes.kcal),
                 aviso: item.alimento == nil ? "Escolha o alimento" : (item.estimado ? "Estimado · trocar" : nil)
             )

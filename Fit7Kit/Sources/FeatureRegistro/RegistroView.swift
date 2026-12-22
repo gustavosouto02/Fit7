@@ -45,9 +45,11 @@ public struct RegistroView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .safeAreaInset(edge: .bottom) { painelDoSelecionado }
         }
         .presentationDetents([.large])
+        .sheet(item: $viewModel.selecionado) { alimento in
+            folhaDeQuantidade(alimento)
+        }
         .onChange(of: viewModel.concluido) { _, concluido in
             if concluido { dismiss() }
         }
@@ -89,7 +91,7 @@ public struct RegistroView: View {
                     .padding(.horizontal, Spacing.s4)
             }
             List(viewModel.resultados) { resultado in
-                Button { viewModel.escolheu(resultado.alimento) } label: {
+                Button { Task { await viewModel.escolheu(resultado.alimento) } } label: {
                     linha(resultado)
                 }
                 .listRowBackground(
@@ -201,34 +203,23 @@ public struct RegistroView: View {
         .frame(minHeight: Metrics.touchMin)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
-        .accessibilityHint("100 gramas. Toque para escolher a quantidade.")
+        .accessibilityHint("Toque para escolher a quantidade.")
     }
 
-    @ViewBuilder private var painelDoSelecionado: some View {
-        if let alimento = viewModel.selecionado {
-            VStack(alignment: .leading, spacing: Spacing.s3) {
-                HStack {
-                    Text(alimento.nome)
-                        .font(Font.fit7.headline)
-                        .foregroundStyle(Color.fit7.textPrimary)
-                        .lineLimit(2)
-                    Spacer()
-                    Button("Trocar") { viewModel.desistiu() }
-                        .font(Font.fit7.subheadline)
-                }
-                GramStepper(valor: $viewModel.gramas, aoZerar: { viewModel.desistiu() })
-                Button(viewModel.tituloDoBotao) {
-                    Task { await viewModel.adicionar() }
-                }
-                .buttonStyle(.fit7Primario)
-                .disabled(viewModel.salvando)
+    /// Quantidade em gramas ou medida caseira (IBGE, rótulo), com a kcal da escolha.
+    @ViewBuilder private func folhaDeQuantidade(_ alimento: Alimento) -> some View {
+        if let opcoes = viewModel.opcoes {
+            FolhaDeQuantidade(
+                titulo: alimento.nome,
+                detalhe: alimento.fonte == .taco ? "TACO" : alimento.detalhe,
+                porCemGramas: alimento.porCemGramas,
+                opcoes: opcoes,
+                botao: viewModel.tituloDoBotao
+            ) { quantidade in
+                Task { await viewModel.adicionar(quantidade) }
             }
-            .padding(Spacing.s4)
-            .background(Color.fit7.bgSurface)
-            .overlay(alignment: .top) {
-                Rectangle().fill(Color.fit7.borderHairline).frame(height: Metrics.hairline)
-            }
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .presentationDetents([.medium, .large])
+            .presentationBackground(Color.fit7.bgElevated)
         }
     }
 

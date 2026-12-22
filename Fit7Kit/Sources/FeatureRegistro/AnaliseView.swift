@@ -193,6 +193,21 @@ private struct RevisaoDaAnalise: View {
             Button("Cancelar", role: .cancel) {}
         }
         .task { await analise.carregarPlano() }
+        .sheet(item: $analise.editando) { edicao in
+            if let item = analise.item(edicao.id), let alimento = item.alimento {
+                FolhaDeQuantidade(
+                    titulo: item.nomeSugerido,
+                    detalhe: alimento.nome,
+                    porCemGramas: alimento.porCemGramas,
+                    opcoes: edicao.opcoes,
+                    botao: "Pronto"
+                ) { quantidade in
+                    Task { await analise.mudouQuantidade(edicao.id, para: quantidade) }
+                }
+                .presentationDetents([.medium, .large])
+                .presentationBackground(Color.fit7.bgElevated)
+            }
+        }
     }
 
     private func linhaDoItem(_ linha: AnaliseViewModel.Linha) -> some View {
@@ -208,13 +223,14 @@ private struct RevisaoDaAnalise: View {
                         .foregroundStyle(Color.fit7.warning)
                         .buttonStyle(.plain)
                         .accessibilityHint("Abre a busca para escolher o alimento")
+                } else {
+                    Text(linha.quantidade)
+                        .font(Font.fit7.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(Color.fit7.textSecondary)
                 }
             }
             Spacer(minLength: Spacing.s2)
-            GramStepper(
-                valor: Binding(get: { linha.gramas }, set: { analise.mudouGramas(linha.id, para: $0) }),
-                aoZerar: { analise.removeu(linha.id) }
-            )
             Text(linha.kcal)
                 .font(Font.fit7.kpiSmall)
                 .monospacedDigit()
@@ -223,6 +239,10 @@ private struct RevisaoDaAnalise: View {
                 .accessibilityLabel(linha.kcal == "—" ? "Sem quilocalorias" : "\(linha.kcal) quilocalorias")
         }
         .frame(minHeight: Metrics.touchMin)
+        .contentShape(.rect)
+        // Tocar na linha abre a quantidade: gramas ou medida caseira.
+        .onTapGesture { Task { await analise.tocouQuantidade(linha.id) } }
+        .accessibilityAction(named: "Mudar quantidade") { Task { await analise.tocouQuantidade(linha.id) } }
     }
 }
 
