@@ -18,8 +18,11 @@ public actor MedidasIBGERepository: MedidaRepository {
     private var cache: [String: [Medida]]?
     private let url: URL?
 
+    /// O arquivo embarcado no bundle do `Data`.
+    static var arquivo: URL? { Bundle.module.url(forResource: "medidas", withExtension: "json") }
+
     public init() {
-        url = Bundle.module.url(forResource: "medidas", withExtension: "json")
+        url = Self.arquivo
     }
 
     public func medidas(de alimentoID: String) async -> [Medida] {

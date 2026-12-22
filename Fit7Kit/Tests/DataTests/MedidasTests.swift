@@ -7,7 +7,7 @@ import Testing
 struct MedidasTests {
     /// O arquivo gerado do IBGE: medidas da própria fonte, casadas com alimentos que existem na TACO.
     @Test func tabelaDoIBGECasadaComATaco() async throws {
-        let url = try #require(Bundle.module.url(forResource: "medidas", withExtension: "json"))
+        let url = try #require(MedidasIBGERepository.arquivo)
         let dados = try Foundation.Data(contentsOf: url)
         let tabela = try JSONDecoder().decode(MedidasDTO.self, from: dados)
         let taco = TacoAlimentoRepository()
