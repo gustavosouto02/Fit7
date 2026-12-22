@@ -19,7 +19,8 @@ enum OpenFoodFactsMapper {
                 proteina: dto.nutriments?.proteins100g ?? 0,
                 carboidrato: dto.nutriments?.carbohydrates100g ?? 0,
                 gordura: dto.nutriments?.fat100g ?? 0
-            )
+            ),
+            porcao: dto.servingQuantity.flatMap { $0 > 0 ? Medida(nome: "Porção do rótulo", gramas: $0, origem: .rotulo) : nil }
         )
     }
 }

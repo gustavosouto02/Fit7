@@ -25,7 +25,15 @@ public struct EditarDiario: Sendable {
     }
 
     /// Cópia do item no mesmo dia e refeição, com id novo.
+    /// Nova quantidade (gramas ou medida caseira) para um item já registrado, mantendo o id.
     @discardableResult
+    @discardableResult
+    public func alterarQuantidade(_ item: ItemRegistrado, para quantidade: Quantidade) async throws -> ItemRegistrado {
+        let alterado = item.comQuantidade(quantidade)
+        try await registros.salvar([alterado])
+        return alterado
+    }
+
     public func duplicar(_ item: ItemRegistrado) async throws -> ItemRegistrado {
         let copia = ItemRegistrado(
             data: item.data,

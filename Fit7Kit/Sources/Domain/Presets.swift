@@ -28,6 +28,8 @@ public struct ItemDoPreset: Sendable, Equatable, Identifiable {
     public var trocas: [Troca]
     /// `true` quando o nome do plano não casou com nenhum alimento da TACO (kcal precisa de revisão).
     public var estimado: Bool
+    /// Medida caseira escolhida no editor; `nil` = só gramas.
+    public var quantidade: Quantidade?
 
     public init(
         id: UUID = UUID(),
@@ -37,7 +39,8 @@ public struct ItemDoPreset: Sendable, Equatable, Identifiable {
         porCemGramas: Nutrientes,
         medida: String? = nil,
         trocas: [Troca] = [],
-        estimado: Bool = false
+        estimado: Bool = false,
+        quantidade: Quantidade? = nil
     ) {
         self.id = id
         self.nome = nome
@@ -47,6 +50,7 @@ public struct ItemDoPreset: Sendable, Equatable, Identifiable {
         self.medida = medida
         self.trocas = trocas
         self.estimado = estimado
+        self.quantidade = quantidade
     }
 
     public init(alimento: Alimento, gramas: Double) {
@@ -54,6 +58,13 @@ public struct ItemDoPreset: Sendable, Equatable, Identifiable {
     }
 
     public var nutrientes: Nutrientes { porCemGramas.paraGramas(gramas) }
+
+    /// A medida que a nutri escreveu, como opção na tela de quantidade. O importador grava a
+    /// quantidade do plano junto; preset antigo, sem ela, usa as gramas atuais.
+    public var medidaDoPlano: Medida? {
+        if let medida = quantidade?.medida, medida.origem == .plano { return medida }
+        return medida.map { Medida(nome: $0, gramas: gramas, origem: .plano) }
+    }
 }
 
 /// Refeição pronta que se registra com um toque.
@@ -139,7 +150,8 @@ public struct RegistrarPreset: Sendable {
                 alimentoID: item.alimentoID,
                 gramas: item.gramas,
                 nutrientes: item.nutrientes,
-                estimado: item.estimado
+                estimado: item.estimado,
+                quantidade: item.quantidade
             )
         }
         try await registros.salvar(itens)

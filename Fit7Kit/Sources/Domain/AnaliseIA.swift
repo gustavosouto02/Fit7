@@ -50,6 +50,8 @@ public struct ItemEmRevisao: Sendable, Equatable, Identifiable {
     public var alimento: Alimento?
     public var gramas: Double
     public var estimado: Bool
+    /// Medida escolhida na revisão; `nil` = só gramas.
+    public var quantidade: Quantidade?
 
     public init(id: UUID = UUID(), nomeSugerido: String, alimento: Alimento?, gramas: Double, estimado: Bool) {
         self.id = id
@@ -67,6 +69,12 @@ public struct ItemEmRevisao: Sendable, Equatable, Identifiable {
     public mutating func trocar(por alimento: Alimento) {
         self.alimento = alimento
         estimado = false
+        quantidade = nil
+    }
+
+    public mutating func mudar(para quantidade: Quantidade) {
+        gramas = quantidade.gramas
+        self.quantidade = quantidade.medida == nil ? nil : quantidade
     }
 }
 
@@ -131,7 +139,9 @@ public struct RegistrarRevisao: Sendable {
         let data = Horario.combinar(dia: dia, horaDe: relogio.agora)
         let registrados = itens.compactMap { item -> ItemRegistrado? in
             guard let alimento = item.alimento, item.gramas > 0 else { return nil }
-            var registrado = ItemRegistrado(alimento: alimento, gramas: item.gramas, refeicao: refeicao, data: data)
+            var registrado = ItemRegistrado(
+                alimento: alimento, gramas: item.gramas, refeicao: refeicao, data: data, quantidade: item.quantidade
+            )
             registrado.estimado = item.estimado
             return registrado
         }
