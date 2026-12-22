@@ -15,6 +15,11 @@ final class ItemRegistradoRecord {
     var carboidrato: Double
     var gordura: Double
     var estimado: Bool
+    // Medida caseira (opcional): migração leve, itens antigos ficam só com gramas.
+    var quantidadeNumero: Double?
+    var medidaNome: String?
+    var medidaGramas: Double?
+    var medidaOrigem: String?
 
     init(
         id: UUID,

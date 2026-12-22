@@ -15,6 +15,15 @@ struct ItemDoPresetDTO: Codable, Sendable {
     let medida: String?
     let trocas: [TrocaDTO]?
     let estimado: Bool?
+    // Medida caseira escolhida no editor ou vinda do plano: opcional, presets antigos não têm.
+    let quantidade: QuantidadeDTO?
+
+    struct QuantidadeDTO: Codable, Sendable {
+        let numero: Double
+        let medida: String
+        let gramas: Double
+        let origem: String
+    }
 
     struct TrocaDTO: Codable, Sendable {
         let nome: String
@@ -39,7 +48,10 @@ enum PresetMapper {
                 ),
                 medida: dto.medida,
                 trocas: (dto.trocas ?? []).map { Troca(nome: $0.nome, medida: $0.medida, gramas: $0.gramas) },
-                estimado: dto.estimado ?? false
+                estimado: dto.estimado ?? false,
+                quantidade: dto.quantidade.flatMap {
+                    QuantidadeMapper.toDomain(numero: $0.numero, nome: $0.medida, gramas: $0.gramas, origem: $0.origem)
+                }
             )
         }
         return Preset(
@@ -65,7 +77,17 @@ enum PresetMapper {
                 gordura100g: item.porCemGramas.gordura,
                 medida: item.medida,
                 trocas: item.trocas.map { ItemDoPresetDTO.TrocaDTO(nome: $0.nome, medida: $0.medida, gramas: $0.gramas) },
-                estimado: item.estimado
+                estimado: item.estimado,
+                quantidade: item.quantidade.flatMap { quantidade in
+                    quantidade.medida.map {
+                        ItemDoPresetDTO.QuantidadeDTO(
+                            numero: quantidade.numero,
+                            medida: $0.nome,
+                            gramas: $0.gramas,
+                            origem: $0.origem.rawValue
+                        )
+                    }
+                }
             )
         })
     }

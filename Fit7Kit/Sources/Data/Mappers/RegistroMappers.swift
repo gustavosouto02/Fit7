@@ -16,12 +16,18 @@ enum ItemRegistradoMapper {
                 carboidrato: record.carboidrato,
                 gordura: record.gordura
             ),
-            estimado: record.estimado
+            estimado: record.estimado,
+            quantidade: QuantidadeMapper.toDomain(
+                numero: record.quantidadeNumero,
+                nome: record.medidaNome,
+                gramas: record.medidaGramas,
+                origem: record.medidaOrigem
+            )
         )
     }
 
     static func toRecord(_ item: ItemRegistrado) -> ItemRegistradoRecord {
-        ItemRegistradoRecord(
+        let record = ItemRegistradoRecord(
             id: item.id,
             data: item.data,
             refeicao: item.refeicao.rawValue,
@@ -34,6 +40,8 @@ enum ItemRegistradoMapper {
             gordura: item.nutrientes.gordura,
             estimado: item.estimado
         )
+        gravarQuantidade(item.quantidade, em: record)
+        return record
     }
 
     /// Atualiza um registro existente sem trocar o id.
@@ -48,6 +56,14 @@ enum ItemRegistradoMapper {
         record.carboidrato = item.nutrientes.carboidrato
         record.gordura = item.nutrientes.gordura
         record.estimado = item.estimado
+        gravarQuantidade(item.quantidade, em: record)
+    }
+
+    private static func gravarQuantidade(_ quantidade: Quantidade?, em record: ItemRegistradoRecord) {
+        record.quantidadeNumero = quantidade?.medida == nil ? nil : quantidade?.numero
+        record.medidaNome = quantidade?.medida?.nome
+        record.medidaGramas = quantidade?.medida?.gramas
+        record.medidaOrigem = quantidade?.medida?.origem.rawValue
     }
 }
 

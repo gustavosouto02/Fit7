@@ -31,11 +31,24 @@ public struct OpenFoodFactsProdutoDTO: Decodable, Sendable, Equatable {
     public let productNamePt: String?
     public let brands: String?
     public let nutriments: OpenFoodFactsNutrientesDTO?
+    /// Porção do rótulo em gramas; o OFF manda como número ou texto.
+    public let servingQuantity: Double?
 
     enum CodingKeys: String, CodingKey {
         case code, brands, nutriments
         case productName = "product_name"
         case productNamePt = "product_name_pt"
+        case servingQuantity = "serving_quantity"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        code = try c.decode(String.self, forKey: .code)
+        productName = try c.decodeIfPresent(String.self, forKey: .productName)
+        productNamePt = try c.decodeIfPresent(String.self, forKey: .productNamePt)
+        brands = try c.decodeIfPresent(String.self, forKey: .brands)
+        nutriments = try c.decodeIfPresent(OpenFoodFactsNutrientesDTO.self, forKey: .nutriments)
+        servingQuantity = c.numero(.servingQuantity)
     }
 }
 
@@ -56,7 +69,7 @@ public enum ErroDoOpenFoodFacts: Error, Equatable {
 
 /// Cliente HTTP do Open Food Facts (sem chave; a API pede um User-Agent identificável).
 public struct OpenFoodFactsClient: Sendable {
-    private static let campos = "code,product_name,product_name_pt,brands,nutriments"
+    private static let campos = "code,product_name,product_name_pt,brands,nutriments,serving_quantity"
     private let sessao: URLSession
     private let base: URL
 

@@ -28,7 +28,11 @@ enum WebDietMapper {
                     porCemGramas: alimento?.porCemGramas ?? .zero,
                     medida: item.medida,
                     trocas: item.trocas.map { Troca(nome: $0.nome, medida: $0.medida, gramas: $0.gramas) },
-                    estimado: alimento == nil
+                    estimado: alimento == nil,
+                    // A medida da nutri vira a quantidade do item: "1 × 2 Colher(es) de arroz cheia(s)" = 90 g.
+                    quantidade: item.gramas > 0 && !item.medida.isEmpty
+                        ? Quantidade(numero: 1, medida: Medida(nome: item.medida, gramas: item.gramas, origem: .plano))
+                        : nil
                 )
             }
             estimarSemCorrespondencia(&itens, kcalDaRefeicao: refeicao.kcalDoRelatorio)
