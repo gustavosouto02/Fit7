@@ -151,3 +151,6 @@ public actor TacoAlimentoRepository: AlimentoRepository {
         return entrada.palavras.first?.hasPrefix(primeira) == true ? 1 : 0
     }
 }
+
+/// Casa os nomes da IA com a TACO pela mesma regra do plano da nutri.
+extension TacoAlimentoRepository: CasadorDeAlimentos {}
