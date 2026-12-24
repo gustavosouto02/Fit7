@@ -32,22 +32,6 @@ public struct EditarDiario: Sendable {
         return alterado
     }
 
-    /// Cópia do item no mesmo dia e refeição, com id novo.
-    @discardableResult
-    public func duplicar(_ item: ItemRegistrado) async throws -> ItemRegistrado {
-        let copia = ItemRegistrado(
-            data: item.data,
-            refeicao: item.refeicao,
-            nome: item.nome,
-            alimentoID: item.alimentoID,
-            gramas: item.gramas,
-            nutrientes: item.nutrientes,
-            estimado: item.estimado
-        )
-        try await registros.salvar([copia])
-        return copia
-    }
-
     /// Copia a mesma refeição de `origem` para `destino`. Devolve os itens criados (vazio se a origem não tem nada).
     @discardableResult
     public func repetir(_ refeicao: Refeicao, de origem: Date, em destino: Date) async throws -> [ItemRegistrado] {

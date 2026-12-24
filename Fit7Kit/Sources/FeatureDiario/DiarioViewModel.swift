@@ -120,16 +120,7 @@ public final class DiarioViewModel {
         }
     }
 
-    public func duplicou(_ linha: DiarioTela.Linha.ID) async {
-        guard let item = item(linha) else { return }
-        await executar { [self] in
-            let copia = try await editar.duplicar(item)
-            return Desfazer(texto: "\(item.nome) duplicado", criados: [copia], apagados: [])
-        }
-    }
-
-    /// Copia a mesma refeição do dia anterior ao escolhido.
-    /// Tocou na quantidade de um item: abre a folha com as medidas do alimento.
+    /// Tocou na quantidade de um item (ou "Editar" no swipe): abre a folha com as medidas do alimento.
     public func tocouQuantidade(_ linha: DiarioTela.Linha.ID) async {
         guard let item = item(linha), item.gramas > 0 else { return }
         let atual = item.quantidade ?? .gramas(item.gramas)
@@ -163,6 +154,7 @@ public final class DiarioViewModel {
         }
     }
 
+    /// Copia a mesma refeição do dia anterior ao escolhido.
     public func repetirDeOntem(_ refeicao: Refeicao) async {
         guard let ontem = Calendar.current.date(byAdding: .day, value: -1, to: diaSelecionado) else { return }
         await executar { [self] in

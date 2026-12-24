@@ -47,7 +47,7 @@ public struct DiarioView: View {
         }
     }
 
-    /// `List` nativa para ter swipe de apagar e duplicar; cada refeição é uma seção com cara de card.
+    /// `List` nativa para ter swipe de apagar e editar; cada refeição é uma seção com cara de card.
     private func lista(_ tela: DiarioTela) -> some View {
         List {
             Group {
@@ -76,6 +76,35 @@ public struct DiarioView: View {
 
     @ViewBuilder private func secaoDeRefeicao(_ secao: DiarioTela.Secao) -> some View {
         let aberta = viewModel.abertas.contains(secao.refeicao)
+        HStack(spacing: 0) {
+            cabecalho(secao, aberta: aberta)
+            Button {
+                aoAdicionar(viewModel.diaSelecionado, secao.refeicao)
+            } label: {
+                Image(systemName: "plus")
+                    .font(Font.fit7.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.fit7.textSecondary)
+                    .frame(width: Metrics.touchMin, height: Metrics.touchMin)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.borderless)
+            .padding(.trailing, -Spacing.s3)
+            .accessibilityLabel("Adicionar ao \(secao.titulo)")
+        }
+        .listRowBackground(Color.fit7.bgSurface)
+        .contextMenu {
+            Button("Repetir de ontem", systemImage: "arrow.counterclockwise") {
+                Task { await viewModel.repetirDeOntem(secao.refeicao) }
+            }
+        }
+
+        if aberta {
+            ForEach(secao.linhas) { linha in linhaDoItem(linha) }
+        }
+    }
+
+    /// Título e subtotal; toque abre ou fecha a refeição.
+    private func cabecalho(_ secao: DiarioTela.Secao, aberta: Bool) -> some View {
         Button {
             withAnimation(.snappy) {
                 if aberta { viewModel.abertas.remove(secao.refeicao) } else { viewModel.abertas.insert(secao.refeicao) }
@@ -100,19 +129,9 @@ public struct DiarioView: View {
             .frame(minHeight: 44)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
-        .listRowBackground(Color.fit7.bgSurface)
-        .contextMenu {
-            Button("Repetir de ontem", systemImage: "arrow.counterclockwise") {
-                Task { await viewModel.repetirDeOntem(secao.refeicao) }
-            }
-        }
+        .buttonStyle(.borderless)
         .accessibilityValue(aberta ? "aberta" : "fechada")
         .accessibilityHint("Toque e segure para repetir a refeição de ontem.")
-
-        if aberta {
-            ForEach(secao.linhas) { linha in linhaDoItem(linha) }
-        }
     }
 
     private func linhaDoItem(_ linha: DiarioTela.Linha) -> some View {
@@ -129,8 +148,8 @@ public struct DiarioView: View {
             Button("Apagar", systemImage: "trash", role: .destructive) {
                 Task { await viewModel.apagou(linha.id) }
             }
-            Button("Duplicar", systemImage: "plus.square.on.square") {
-                Task { await viewModel.duplicou(linha.id) }
+            Button("Editar", systemImage: "pencil") {
+                Task { await viewModel.tocouQuantidade(linha.id) }
             }
             .tint(Color.fit7.bgFillPressed)
         }

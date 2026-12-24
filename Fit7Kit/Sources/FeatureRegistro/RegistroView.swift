@@ -39,7 +39,15 @@ public struct RegistroView: View {
                     }
                 }
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Fechar") { dismiss() }
+                    if viewModel.adicionados.isEmpty {
+                        Button("Fechar") { dismiss() }
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    if !viewModel.adicionados.isEmpty {
+                        Button("Concluir") { dismiss() }
+                            .fontWeight(.semibold)
+                    }
                 }
             }
             #if os(iOS)
@@ -54,6 +62,8 @@ public struct RegistroView: View {
             if concluido { dismiss() }
         }
         .sensoryFeedback(.success, trigger: viewModel.concluido)
+        .sensoryFeedback(.success, trigger: viewModel.adicionados.count)
+        .onChange(of: viewModel.adicionados.count) { buscaFocada = true }
         #if os(iOS)
         .sheet(isPresented: $lendoCodigo) { leitor }
         #endif
@@ -86,6 +96,11 @@ public struct RegistroView: View {
             if let aviso = viewModel.aviso {
                 StatusBadge(aviso, icone: "exclamationmark.triangle", tipo: .atencao)
                     .padding(.horizontal, Spacing.s4)
+            } else if let resumo = viewModel.resumoDosAdicionados {
+                StatusBadge(resumo, icone: "checkmark", tipo: .positivo)
+                    .padding(.horizontal, Spacing.s4)
+                    .contentTransition(.numericText())
+                    .animation(.snappy, value: resumo)
             } else if viewModel.produtosIndisponiveis {
                 StatusBadge("Sem conexão: só a TACO", icone: "wifi.slash", tipo: .neutro)
                     .padding(.horizontal, Spacing.s4)
