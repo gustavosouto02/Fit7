@@ -49,20 +49,17 @@ public struct FoodRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)
             .onTapGesture { aoTocar?() }
+            .allowsHitTesting(aoTocar != nil)
 
-            Button { aoTocarGramas?() } label: {
-                Text(gramas)
-                    .font(Font.fit7.kpiSmall)
-                    .monospacedDigit()
-                    .foregroundStyle(Color.fit7.textPrimary)
-                    .padding(.horizontal, Spacing.s2)
-                    .frame(height: 28)
-                    .background(Color.fit7.bgFill, in: .capsule)
-                    .frame(minHeight: Metrics.touchMin)
+            // Sem ação própria, a cápsula é só texto e o toque vai para quem envolve a linha
+            // (no Diário, a linha inteira abre a edição).
+            if let aoTocarGramas {
+                Button(action: aoTocarGramas) { capsulaDeGramas }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(gramas), alterar quantidade")
+            } else {
+                capsulaDeGramas
             }
-            .buttonStyle(.plain)
-            .disabled(aoTocarGramas == nil)
-            .accessibilityLabel("\(gramas), alterar quantidade")
 
             Text(kcal)
                 .font(Font.fit7.subheadline)
@@ -72,6 +69,17 @@ public struct FoodRow: View {
                 .accessibilityLabel("\(kcal) quilocalorias")
         }
         .frame(minHeight: 52)
+    }
+
+    private var capsulaDeGramas: some View {
+        Text(gramas)
+            .font(Font.fit7.kpiSmall)
+            .monospacedDigit()
+            .foregroundStyle(Color.fit7.textPrimary)
+            .padding(.horizontal, Spacing.s2)
+            .frame(height: 28)
+            .background(Color.fit7.bgFill, in: .capsule)
+            .frame(minHeight: Metrics.touchMin)
     }
 }
 

@@ -37,6 +37,7 @@ public struct FolhaDeQuantidade: View {
     private let medidas: [Medida]
     private let botao: String
     private let aoConfirmar: (_ medida: Medida?, _ numero: Double) -> Void
+    private let aoApagar: (() -> Void)?
 
     /// `nil` = Gramas.
     @State private var medida: Medida?
@@ -57,6 +58,7 @@ public struct FolhaDeQuantidade: View {
         medidaInicial: Medida?,
         numeroInicial: Double,
         botao: String,
+        aoApagar: (() -> Void)? = nil,
         aoConfirmar: @escaping (_ medida: Medida?, _ numero: Double) -> Void
     ) {
         self.titulo = titulo
@@ -65,6 +67,7 @@ public struct FolhaDeQuantidade: View {
         self.medidas = medidas
         self.botao = botao
         self.aoConfirmar = aoConfirmar
+        self.aoApagar = aoApagar
         _medida = State(initialValue: medidaInicial)
         _numero = State(initialValue: numeroInicial)
     }
@@ -101,6 +104,17 @@ public struct FolhaDeQuantidade: View {
             Spacer(minLength: 0)
             Button(botao) { aoConfirmar(medida, numero) }
                 .buttonStyle(.fit7Primario)
+            if let aoApagar {
+                // Item já registrado: apagar mora aqui, ao lado de salvar. O Diário mostra "Desfazer" em seguida.
+                Button(role: .destructive, action: aoApagar) {
+                    Text("Apagar")
+                        .font(Font.fit7.body.weight(.semibold))
+                        .foregroundStyle(Color.fit7.negative)
+                        .frame(maxWidth: .infinity, minHeight: Metrics.touchMin)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+            }
         }
         .padding(Spacing.s4)
         .background(Color.fit7.bgElevated)

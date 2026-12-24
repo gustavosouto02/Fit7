@@ -13,6 +13,7 @@ extension FolhaDeQuantidade {
         porCemGramas: Nutrientes,
         opcoes: OpcoesDeQuantidade,
         botao: String,
+        aoApagar: (() -> Void)? = nil,
         aoConfirmar: @escaping (Quantidade) -> Void
     ) {
         let medidas = opcoes.medidas
@@ -29,6 +30,7 @@ extension FolhaDeQuantidade {
             medidaInicial: opcoes.inicial.medida.map { Medida(nome: $0.nome, gramas: $0.gramas) },
             numeroInicial: opcoes.inicial.numero,
             botao: botao,
+            aoApagar: aoApagar,
             aoConfirmar: { escolhida, numero in
                 let medida = escolhida.flatMap { escolhida in medidas.first { $0.nome == escolhida.nome } }
                 aoConfirmar(Quantidade(numero: numero, medida: medida))

@@ -15,6 +15,8 @@ public struct DiarioTela: Sendable {
         public let medida: String?
         public let kcal: String
         public let estimado: Bool
+        /// Tem gramas para mudar. Sem gramas (só kcal), o toque só oferece apagar.
+        public let editavel: Bool
     }
 
     public struct Secao: Sendable, Identifiable {
@@ -129,7 +131,7 @@ public final class DiarioViewModel {
         }
     }
 
-    /// Tocou na quantidade de um item (ou "Editar" no swipe): abre a folha com as medidas do alimento.
+    /// Tocou no item (ou "Editar" no menu de segurar): abre a folha com as medidas do alimento.
     public func tocouQuantidade(_ linha: DiarioTela.Linha.ID) async {
         guard let item = item(linha), item.gramas > 0 else { return }
         let atual = item.quantidade ?? .gramas(item.gramas)
@@ -302,7 +304,8 @@ public final class DiarioViewModel {
                                 return numero == 1 ? medida.nome : "\(Formatadores.fracao(numero)) × \(medida.nome)"
                             },
                             kcal: Formatadores.kcal(item.nutrientes.kcal),
-                            estimado: item.estimado
+                            estimado: item.estimado,
+                            editavel: item.gramas > 0
                         )
                     }
                 )

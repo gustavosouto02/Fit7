@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Retângulos (coordenadas globais) onde um arrasto lateral é de outra coisa: swipe da linha ou rolagem dos chips.
+/// Retângulos (coordenadas globais) onde um arrasto lateral é de outra coisa: a rolagem dos chips.
 @MainActor final class ZonasSemTrocaDeDia {
     private var retangulos: [String: CGRect] = [:]
 
@@ -8,7 +8,7 @@ import SwiftUI
         retangulos[chave] = retangulo
     }
 
-    /// A linha ocupa a largura toda da célula, além do conteúdo: folga de 24 pt de cada lado.
+    /// Folga de 24 pt de cada lado, para o arrasto que começa rente à borda.
     func contem(_ ponto: CGPoint) -> Bool {
         retangulos.values.contains { $0.insetBy(dx: -24, dy: 0).contains(ponto) }
     }

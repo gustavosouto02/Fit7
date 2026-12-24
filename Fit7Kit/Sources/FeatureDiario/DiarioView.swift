@@ -13,6 +13,8 @@ public struct DiarioView: View {
     @State private var rastreando: Bool?
     @State private var trocando = false
     @State private var largura: CGFloat = 0
+    /// Item sem gramas tocado: pergunta se apaga.
+    @State private var apagando: DiarioTela.Linha?
     private let aoAdicionar: (Date, Refeicao) -> Void
 
     public init(viewModel: DiarioViewModel, aoAdicionar: @escaping (Date, Refeicao) -> Void) {
@@ -36,16 +38,29 @@ public struct DiarioView: View {
         .overlay(alignment: .bottomTrailing) { botaoAdicionar }
         .overlay(alignment: .bottom) { faixaDesfazer }
         .task { await viewModel.aoAparecer() }
+        .confirmationDialog(
+            apagando.map { "Apagar \($0.nome)?" } ?? "",
+            isPresented: Binding(get: { apagando != nil }, set: { if !$0 { apagando = nil } }),
+            titleVisibility: .visible,
+            presenting: apagando
+        ) { linha in
+            Button("Apagar", role: .destructive) { Task { await viewModel.apagou(linha.id) } }
+        }
         .sheet(item: $viewModel.editando) { edicao in
             FolhaDeQuantidade(
                 titulo: edicao.nome,
                 detalhe: "Quantidade",
                 porCemGramas: edicao.porCemGramas,
                 opcoes: edicao.opcoes,
-                botao: "Salvar"
-            ) { quantidade in
-                Task { await viewModel.mudouQuantidade(edicao.id, para: quantidade) }
-            }
+                botao: "Salvar",
+                aoApagar: {
+                    viewModel.editando = nil
+                    Task { await viewModel.apagou(edicao.id) }
+                },
+                aoConfirmar: { quantidade in
+                    Task { await viewModel.mudouQuantidade(edicao.id, para: quantidade) }
+                }
+            )
             .presentationDetents([.medium, .large])
             .presentationBackground(Color.fit7.bgElevated)
         }
@@ -75,7 +90,7 @@ public struct DiarioView: View {
                 pager(tela)
             }
             // Arrastar para o lado em qualquer ponto troca de dia, com o vizinho entrando junto com o dedo.
-            // Exceto nas linhas de alimento (o arrasto delas é o swipe de Editar/Apagar) e nos chips, que rolam de lado.
+            // Exceto nos chips, que rolam de lado.
             .simultaneousGesture(arrastoEntreDias)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { largura = $0 }
         }
@@ -174,28 +189,6 @@ public struct DiarioView: View {
         .accessibilityHint("Toque e segure para repetir a refeição de ontem.")
     }
 
-    private func linhaDoItem(_ linha: DiarioTela.Linha) -> some View {
-        FoodRow(
-            linha.nome,
-            gramas: linha.gramas,
-            kcal: linha.kcal,
-            detalhe: linha.medida,
-            estimado: linha.estimado,
-            aoTocarGramas: { Task { await viewModel.tocouQuantidade(linha.id) } }
-        )
-        .listRowBackground(Color.fit7.bgSurface)
-        .zonaSemTrocaDeDia(linha.id.uuidString, em: zonasSemTroca)
-        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-            Button("Apagar", systemImage: "trash", role: .destructive) {
-                Task { await viewModel.apagou(linha.id) }
-            }
-            Button("Editar", systemImage: "pencil") {
-                Task { await viewModel.tocouQuantidade(linha.id) }
-            }
-            .tint(Color.fit7.bgFillPressed)
-        }
-    }
-
     private var chips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Spacing.s2) {
@@ -282,6 +275,35 @@ public struct DiarioView: View {
 }
 
 extension DiarioView {
+    /// A linha inteira é um botão: toque edita (com Apagar na folha); segurar abre Editar e Apagar.
+    /// Sem swipe na linha, o arrasto lateral troca de dia em qualquer ponto da tela.
+    private func linhaDoItem(_ linha: DiarioTela.Linha) -> some View {
+        Button {
+            tocou(linha)
+        } label: {
+            FoodRow(linha.nome, gramas: linha.gramas, kcal: linha.kcal, detalhe: linha.medida, estimado: linha.estimado)
+                .contentShape(.rect)
+        }
+        .listRowBackground(Color.fit7.bgSurface)
+        .accessibilityHint(linha.editavel ? "Toque para editar ou apagar" : "Toque para apagar")
+        .contextMenu {
+            if linha.editavel {
+                Button("Editar", systemImage: "pencil") { tocou(linha) }
+            }
+            Button("Apagar", systemImage: "trash", role: .destructive) {
+                Task { await viewModel.apagou(linha.id) }
+            }
+        }
+    }
+
+    private func tocou(_ linha: DiarioTela.Linha) {
+        if linha.editavel {
+            Task { await viewModel.tocouQuantidade(linha.id) }
+        } else {
+            apagando = linha
+        }
+    }
+
     /// Dia anterior, dia escolhido e dia seguinte lado a lado; só o do meio recebe toques.
     private func pager(_ tela: DiarioTela) -> some View {
         let paginas = [viewModel.vizinhos[-1], tela, viewModel.vizinhos[1]].compactMap(\.self)
@@ -346,18 +368,6 @@ extension DiarioView {
                     trocando = false
                 }
             }
-    }
-
-    /// Desacelera até parar, sem passar do ponto (pontos de controle com y ≤ 1).
-    private static func curvaDaPagina(duracao: Double) -> Animation {
-        .timingCurve(0.2, 0.7, 0.3, 1, duration: duracao)
-    }
-
-    /// A curva começa 3,5× mais rápida que a média (0,7 ÷ 0,2): a duração faz esse começo bater com a
-    /// velocidade do dedo. Deslize rápido termina rápido; soltar parado leva 0,35 s.
-    private static func duracao(restante: CGFloat, velocidade: CGFloat) -> Double {
-        guard velocidade > 1 else { return 0.35 }
-        return min(max(Double(3.5 * restante / velocidade), 0.18), 0.35)
     }
 
     /// Dia da página mostrada mais o arrasto, em dias. Vem dos mesmos dados que desenham a página e o
