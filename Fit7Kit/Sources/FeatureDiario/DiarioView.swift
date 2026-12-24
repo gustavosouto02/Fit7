@@ -5,6 +5,8 @@ import SwiftUI
 /// Aba inicial. O + flutuante existe só aqui.
 public struct DiarioView: View {
     @State private var viewModel: DiarioViewModel
+    /// Fora do `@Observable` de propósito: as posições mudam a cada quadro da rolagem e não devem redesenhar a tela.
+    @State private var zonasSemTroca = ZonasSemTrocaDeDia()
     private let aoAdicionar: (Date, Refeicao) -> Void
 
     public init(viewModel: DiarioViewModel, aoAdicionar: @escaping (Date, Refeicao) -> Void) {
@@ -58,17 +60,14 @@ public struct DiarioView: View {
     private func lista(_ tela: DiarioTela) -> some View {
         List {
             Group {
-                Group {
-                    DaySelector(tela.dias, selecionado: Binding(
-                        get: { viewModel.diaSelecionado },
-                        set: { dia in Task { await viewModel.selecionou(dia) } }
-                    ))
-                    resumo(tela)
+                DaySelector(tela.dias, selecionado: Binding(
+                    get: { viewModel.diaSelecionado },
+                    set: { dia in Task { await viewModel.selecionou(dia) } }
+                ))
+                resumo(tela)
+                if !viewModel.chips.isEmpty {
+                    chips.zonaSemTrocaDeDia("chips", em: zonasSemTroca)
                 }
-                // Arrastar para o lado na faixa de dias ou no card troca de dia, como no Calendário e no MyFitnessPal.
-                // Fica fora das linhas de alimento, onde o arrasto é do swipe de Editar/Apagar.
-                .gesture(trocaDeDia)
-                if !viewModel.chips.isEmpty { chips }
             }
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
@@ -85,6 +84,9 @@ public struct DiarioView: View {
         #endif
         .scrollContentBackground(.hidden)
         .contentMargins(.bottom, Metrics.fabSize + Spacing.s8, for: .scrollContent)
+        // Arrastar para o lado em qualquer ponto troca de dia, como no Calendário e no MyFitnessPal.
+        // Exceto nas linhas de alimento (o arrasto delas é o swipe de Editar/Apagar) e nos chips, que rolam de lado.
+        .simultaneousGesture(trocaDeDia)
     }
 
     @ViewBuilder private func secaoDeRefeicao(_ secao: DiarioTela.Secao) -> some View {
@@ -128,11 +130,12 @@ public struct DiarioView: View {
                     .font(Font.fit7.headline)
                     .foregroundStyle(secao.subtotal == nil ? Color.fit7.textSecondary : Color.fit7.textPrimary)
                 Spacer()
-                Text(secao.subtotal ?? "—")
-                    .font(Font.fit7.subheadline)
-                    .monospacedDigit()
-                    .foregroundStyle(Color.fit7.textSecondary)
-                if secao.subtotal != nil {
+                // Refeição vazia fica só com o +: um traço ao lado dele parecia um botão de menos.
+                if let subtotal = secao.subtotal {
+                    Text(subtotal)
+                        .font(Font.fit7.subheadline)
+                        .monospacedDigit()
+                        .foregroundStyle(Color.fit7.textSecondary)
                     Image(systemName: "chevron.right")
                         .font(Font.fit7.footnote.weight(.semibold))
                         .foregroundStyle(Color.fit7.textTertiary)
@@ -157,6 +160,7 @@ public struct DiarioView: View {
             aoTocarGramas: { Task { await viewModel.tocouQuantidade(linha.id) } }
         )
         .listRowBackground(Color.fit7.bgSurface)
+        .zonaSemTrocaDeDia(linha.id.uuidString, em: zonasSemTroca)
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
             Button("Apagar", systemImage: "trash", role: .destructive) {
                 Task { await viewModel.apagou(linha.id) }
@@ -255,10 +259,11 @@ public struct DiarioView: View {
 
 extension DiarioView {
     private var trocaDeDia: some Gesture {
-        DragGesture(minimumDistance: 24)
+        DragGesture(minimumDistance: 24, coordinateSpace: .global)
             .onEnded { arrasto in
                 let horizontal = arrasto.translation.width
-                guard abs(horizontal) > 60, abs(horizontal) > abs(arrasto.translation.height) * 1.5 else { return }
+                guard abs(horizontal) > 60, abs(horizontal) > abs(arrasto.translation.height) * 1.5,
+                      !zonasSemTroca.contem(arrasto.startLocation) else { return }
                 Task { await viewModel.deslizou(horizontal < 0 ? 1 : -1) }
             }
     }
@@ -277,6 +282,28 @@ extension DiarioView {
             .clipShape(.capsule)
             .animation(.snappy, value: tela.progresso)
             .accessibilityHidden(true)
+    }
+}
+
+/// Retângulos (coordenadas globais) onde um arrasto lateral é de outra coisa: swipe da linha ou rolagem dos chips.
+@MainActor final class ZonasSemTrocaDeDia {
+    private var retangulos: [String: CGRect] = [:]
+
+    func guardar(_ retangulo: CGRect?, chave: String) {
+        retangulos[chave] = retangulo
+    }
+
+    /// A linha ocupa a largura toda da célula, além do conteúdo: folga de 24 pt de cada lado.
+    func contem(_ ponto: CGPoint) -> Bool {
+        retangulos.values.contains { $0.insetBy(dx: -24, dy: 0).contains(ponto) }
+    }
+}
+
+private extension View {
+    /// Arrastar começando nesta view não troca de dia.
+    func zonaSemTrocaDeDia(_ chave: String, em zonas: ZonasSemTrocaDeDia) -> some View {
+        onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { zonas.guardar($0, chave: chave) }
+            .onDisappear { zonas.guardar(nil, chave: chave) }
     }
 }
 
