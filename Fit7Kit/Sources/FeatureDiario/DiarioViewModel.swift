@@ -33,6 +33,10 @@ public struct DiarioTela: Sendable {
     public let passou: Bool
     /// "1.120 de 1.860"
     public let consumoDaMeta: String
+    /// Consumo ÷ meta, de 0 a 1, para a barra do card.
+    public let progresso: Double
+    /// O dia escolhido é hoje (sem botão "Hoje").
+    public let ehHoje: Bool
     /// "P 111 g · C 98 g · G 33 g"
     public let macros: String
     public let secoes: [Secao]
@@ -198,6 +202,16 @@ public final class DiarioViewModel {
         await carregar(reabrir: true)
     }
 
+    /// Arrastou para o lado no topo do Diário: dia anterior (−1) ou seguinte (+1), atravessando semanas.
+    public func deslizou(_ deslocamento: Int) async {
+        guard let dia = Calendar.current.date(byAdding: .day, value: deslocamento, to: diaSelecionado) else { return }
+        await selecionou(dia)
+    }
+
+    public func voltouParaHoje() async {
+        await selecionou(Calendar.current.startOfDay(for: relogio.agora))
+    }
+
     /// Depois de registrar, apagar ou desfazer.
     public func recarregar() async {
         await carregar(reabrir: false)
@@ -234,6 +248,8 @@ public final class DiarioViewModel {
             rotuloRestam: passou ? "acima" : "restam",
             passou: passou,
             consumoDaMeta: "\(Formatadores.kcal(diario.total.kcal)) de \(Formatadores.kcal(diario.meta))",
+            progresso: diario.meta > 0 ? min(1, max(0, diario.total.kcal / diario.meta)) : 0,
+            ehHoje: diario.ehHoje,
             macros: [
                 "P \(Formatadores.gramas(diario.total.proteina)) g",
                 "C \(Formatadores.gramas(diario.total.carboidrato)) g",

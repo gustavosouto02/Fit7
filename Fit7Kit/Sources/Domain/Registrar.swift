@@ -22,6 +22,39 @@ public struct BuscarAlimentos: Sendable {
     }
 }
 
+/// Busca vazia: o que a pessoa registrou nos últimos 30 dias, do mais recente ao mais antigo, sem repetir.
+/// Item sem alimento de origem (estimado pela IA) fica de fora.
+public struct AlimentosRecentes: Sendable {
+    private let registros: any RegistroRepository
+    private let relogio: any Relogio
+
+    public init(registros: any RegistroRepository, relogio: any Relogio = RelogioDoSistema()) {
+        self.registros = registros
+        self.relogio = relogio
+    }
+
+    public func callAsFunction(limite: Int = 20) async throws -> [Alimento] {
+        let agora = relogio.agora
+        let inicio = Calendar.current.date(byAdding: .day, value: -30, to: agora) ?? agora
+        let fim = Calendar.current.date(byAdding: .day, value: 1, to: agora) ?? agora
+        var vistos = Set<Alimento.ID>()
+        var recentes: [Alimento] = []
+        for item in try await registros.itens(de: inicio, ate: fim).sorted(by: { $0.data > $1.data }) {
+            guard let id = item.alimentoID, item.gramas > 0, vistos.insert(id).inserted else { continue }
+            let fonte: Alimento.Fonte = id.hasPrefix("taco:") ? .taco : .produto
+            recentes.append(Alimento(
+                id: id,
+                fonte: fonte,
+                nome: item.nome,
+                detalhe: fonte == .taco ? "TACO" : "Produto",
+                porCemGramas: item.nutrientes.paraGramas(100 * 100 / item.gramas)
+            ))
+            if recentes.count == limite { break }
+        }
+        return recentes
+    }
+}
+
 /// Produto pelo código de barras lido na câmera.
 public struct BuscarPorCodigoDeBarras: Sendable {
     public enum Resultado: Sendable, Equatable {

@@ -35,6 +35,8 @@ public final class RegistroViewModel {
     public let dia: Date
     public var termo = ""
     public private(set) var resultados: [Resultado] = []
+    /// Com o campo vazio, a Busca mostra o que foi registrado nos últimos dias.
+    public private(set) var recentes: [Resultado] = []
     /// Sem rede ou Open Food Facts fora: a busca segue só com a TACO.
     public private(set) var produtosIndisponiveis = false
     public private(set) var aviso: String?
@@ -60,6 +62,7 @@ public final class RegistroViewModel {
     private let gerenciarPresets: GerenciarPresets
     private let registrarPreset: RegistrarPreset
     private let obterMedidas: ObterMedidas?
+    private let alimentosRecentes: AlimentosRecentes?
     private let aoEscolher: (@MainActor (Alimento, Quantidade) -> Void)?
 
     /// - Parameter aoEscolher: modo "escolher alimento" (editor de preset): devolve o alimento e a quantidade sem gravar no diário.
@@ -73,6 +76,7 @@ public final class RegistroViewModel {
         registrarPreset: RegistrarPreset,
         analise: AnaliseViewModel? = nil,
         obterMedidas: ObterMedidas? = nil,
+        alimentosRecentes: AlimentosRecentes? = nil,
         aoEscolher: (@MainActor (Alimento, Quantidade) -> Void)? = nil
     ) {
         self.dia = dia
@@ -83,6 +87,7 @@ public final class RegistroViewModel {
         self.gerenciarPresets = gerenciarPresets
         self.registrarPreset = registrarPreset
         self.obterMedidas = obterMedidas
+        self.alimentosRecentes = alimentosRecentes
         self.aoEscolher = aoEscolher
         self.analise = aoEscolher == nil ? analise : nil
         // Com IA, o sheet abre no Texto (o jeito mais rápido); sem ela, na Busca.
@@ -91,6 +96,10 @@ public final class RegistroViewModel {
 
     /// Escolhendo um alimento para um preset: só a busca, sem gravar no diário.
     public var modoEscolha: Bool { aoEscolher != nil }
+
+    public func carregarRecentes() async {
+        recentes = await ((try? alimentosRecentes?()) ?? []).map(Self.resultado)
+    }
 
     public func carregarPresets() async {
         presets = await (try? gerenciarPresets.todos()) ?? []
@@ -207,6 +216,7 @@ public final class RegistroViewModel {
             // Pronto para o próximo alimento.
             termo = ""
             resultados = []
+            await carregarRecentes()
         } catch {
             Log.logger("registro").error("Falha ao registrar: \(error.localizedDescription, privacy: .public)")
             aviso = "Não deu para salvar. Tente de novo."
