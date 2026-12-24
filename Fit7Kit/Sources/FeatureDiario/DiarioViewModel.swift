@@ -26,6 +26,8 @@ public struct DiarioTela: Sendable {
         public let linhas: [Linha]
     }
 
+    /// Dia desta tela; identidade da página no pager de dias.
+    public let dia: Date
     public let dias: [DaySelector.Dia]
     /// Número principal: quanto ainda cabe no dia (ou quanto passou).
     public let restam: String
@@ -66,6 +68,8 @@ public final class DiarioViewModel {
     /// Presets marcados para aparecer no Diário, na ordem de criação.
     public private(set) var chips: [Preset] = []
     public private(set) var desfazer: Desfazer?
+    /// Dia anterior (−1) e seguinte (+1), já carregados: o pager mostra o vizinho entrando enquanto o dedo arrasta.
+    public private(set) var vizinhos: [Int: DiarioTela] = [:]
 
     private let obterDiario: ObterDiario
     private let presets: GerenciarPresets
@@ -74,6 +78,7 @@ public final class DiarioViewModel {
     private let obterMedidas: ObterMedidas?
     private let relogio: any Relogio
     private var ultimo: Diario?
+    private var diariosVizinhos: [Int: Diario] = [:]
 
     /// Item com a folha de quantidade aberta.
     public struct EdicaoDeQuantidade: Identifiable, Sendable {
@@ -202,10 +207,20 @@ public final class DiarioViewModel {
         await carregar(reabrir: true)
     }
 
-    /// Arrastou para o lado no topo do Diário: dia anterior (−1) ou seguinte (+1), atravessando semanas.
-    public func deslizou(_ deslocamento: Int) async {
-        guard let dia = Calendar.current.date(byAdding: .day, value: deslocamento, to: diaSelecionado) else { return }
-        await selecionou(dia)
+    /// O pager terminou de deslizar até o vizinho (−1 ou +1). Troca na hora, com o que já estava carregado,
+    /// para a página que entrou não piscar; depois recarrega o dia e os novos vizinhos.
+    public func mostrouVizinho(_ deslocamento: Int) {
+        guard let diario = diariosVizinhos[deslocamento],
+              let dia = Calendar.current.date(byAdding: .day, value: deslocamento, to: diaSelecionado) else { return }
+        let anterior = ultimo
+        diaSelecionado = dia
+        ultimo = diario
+        abertas = Set(diario.itens.keys)
+        if diario.ehHoje { abertas.insert(refeicaoSugerida) }
+        estado = .pronto(Self.tela(de: diario))
+        diariosVizinhos = anterior.map { [-deslocamento: $0] } ?? [:]
+        vizinhos = diariosVizinhos.mapValues(Self.tela)
+        Task { await carregar(reabrir: false) }
     }
 
     public func voltouParaHoje() async {
@@ -234,15 +249,30 @@ public final class DiarioViewModel {
                 abertas.formUnion(diario.itens.keys)
             }
             estado = .pronto(Self.tela(de: diario))
+            await carregarVizinhos()
         } catch {
             Log.logger("diario").error("Falha ao carregar o diário: \(error.localizedDescription, privacy: .public)")
             estado = .erro
         }
     }
 
+    private func carregarVizinhos() async {
+        let dia = diaSelecionado
+        var novos: [Int: Diario] = [:]
+        for deslocamento in [-1, 1] {
+            guard let vizinho = Calendar.current.date(byAdding: .day, value: deslocamento, to: dia) else { continue }
+            novos[deslocamento] = try? await obterDiario(dia: vizinho)
+        }
+        // A pessoa pode ter trocado de dia enquanto carregava.
+        guard dia == diaSelecionado else { return }
+        diariosVizinhos = novos
+        vizinhos = novos.mapValues(Self.tela)
+    }
+
     static func tela(de diario: Diario) -> DiarioTela {
         let passou = diario.restam < 0
         return DiarioTela(
+            dia: diario.dia,
             dias: diario.semana.map(diaDaFaixa),
             restam: Formatadores.kcal(abs(diario.restam)),
             rotuloRestam: passou ? "acima" : "restam",
