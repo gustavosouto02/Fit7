@@ -309,7 +309,9 @@ extension DiarioView {
                 guard rastreando == true else { return }
                 let deslocado = valor.translation.width
                 // Sem vizinho carregado, resiste como a borda de uma lista do iOS.
-                arrasto = viewModel.vizinhos[deslocado < 0 ? 1 : -1] == nil ? deslocado * 0.25 : deslocado
+                let livre = viewModel.vizinhos[deslocado < 0 ? 1 : -1] == nil ? deslocado * 0.25 : deslocado
+                // Nunca passa do dia vizinho: além dele não há página para mostrar.
+                arrasto = min(max(livre, -largura), largura)
             }
             .onEnded { valor in
                 defer { rastreando = nil }
@@ -320,15 +322,18 @@ extension DiarioView {
                 let longe = abs(deslocado) > largura * 0.35 || abs(previsto) > largura * 0.6
                 let mesmoSentido = (previsto < 0) == (deslocado < 0)
                 guard longe, mesmoSentido, viewModel.vizinhos[direcao] != nil else {
-                    withAnimation(.spring(duration: 0.3, bounce: 0.15)) { arrasto = 0 }
+                    withAnimation(Self.curvaDaPagina(duracao: 0.3)) { arrasto = 0 }
                     return
                 }
-                // Termina com a velocidade do dedo, como as páginas do sistema.
                 let alvo = -CGFloat(direcao) * largura
-                let restante = alvo - arrasto
-                let velocidade = restante == 0 ? 0 : min(max(valor.velocity.width / restante, 0), 12)
                 trocando = true
-                withAnimation(.interpolatingSpring(stiffness: 260, damping: 32, initialVelocity: velocidade)) {
+                // Sem mola: uma mola com a velocidade do dedo passava do dia e voltava, e a troca disparava
+                // antes de parar (o "pulinho"). A curva termina exatamente no dia, e a troca só acontece
+                // quando a animação acabou de vez (.removed).
+                withAnimation(
+                    Self.curvaDaPagina(duracao: Self.duracao(restante: abs(alvo - arrasto), velocidade: abs(valor.velocity.width))),
+                    completionCriteria: .removed
+                ) {
                     arrasto = alvo
                 } completion: {
                     viewModel.mostrouVizinho(direcao)
@@ -336,6 +341,18 @@ extension DiarioView {
                     trocando = false
                 }
             }
+    }
+
+    /// Desacelera até parar, sem passar do ponto (pontos de controle com y ≤ 1).
+    private static func curvaDaPagina(duracao: Double) -> Animation {
+        .timingCurve(0.2, 0.7, 0.3, 1, duration: duracao)
+    }
+
+    /// A curva começa 3,5× mais rápida que a média (0,7 ÷ 0,2): a duração faz esse começo bater com a
+    /// velocidade do dedo. Deslize rápido termina rápido; soltar parado leva 0,35 s.
+    private static func duracao(restante: CGFloat, velocidade: CGFloat) -> Double {
+        guard velocidade > 1 else { return 0.35 }
+        return min(max(Double(3.5 * restante / velocidade), 0.18), 0.35)
     }
 
     private func barraDeProgresso(_ tela: DiarioTela) -> some View {
