@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Faixa com os 7 dias da semana no topo do Diário. A seleção é uma cápsula invertida que desliza.
+/// Faixa com os 7 dias da semana no topo do Diário. A seleção é uma cápsula invertida que desliza
+/// e acompanha o dedo quando o conteúdo do dia é arrastado para o lado (como no Calendário do iOS).
 public struct DaySelector: View {
     public enum Status: Sendable {
         case dentro, atencao, acima, hoje, futuro, semRegistro
@@ -38,59 +39,89 @@ public struct DaySelector: View {
 
     private let dias: [Dia]
     @Binding private var selecionado: Date
-    @Namespace private var selecao
+    private let deslocamento: CGFloat
 
-    public init(_ dias: [Dia], selecionado: Binding<Date>) {
+    /// - Parameter deslocamento: quanto a cápsula sai do dia escolhido, em dias (−1…1), enquanto o conteúdo é arrastado.
+    public init(_ dias: [Dia], selecionado: Binding<Date>, deslocamento: CGFloat = 0) {
         self.dias = dias
         _selecionado = selecionado
+        self.deslocamento = deslocamento
     }
 
+    private var indice: Int? { dias.firstIndex { $0.data == selecionado } }
+
     public var body: some View {
-        HStack(spacing: 0) {
-            ForEach(dias) { dia in
-                celula(dia)
+        GeometryReader { geometria in
+            let largura = geometria.size.width / CGFloat(max(dias.count, 1))
+            let posicao = (CGFloat(indice ?? 0) + deslocamento) * largura
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(Color.fit7.inverseBg)
+                    .frame(width: largura)
+                    .offset(x: posicao)
+                    .opacity(indice == nil ? 0 : 1)
+                linhaDeDias(invertida: false)
+                // Mesma linha com as cores sobre a cápsula, recortada por ela: o texto troca de cor
+                // exatamente onde a cápsula passa, em qualquer ponto do arrasto.
+                linhaDeDias(invertida: true)
+                    .mask(alignment: .leading) {
+                        Capsule().frame(width: largura).offset(x: posicao)
+                    }
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
+            .animation(.snappy(duration: 0.3), value: indice)
         }
+        .frame(height: 60)
+        .clipped()
+        // Semana nova: a cápsula aparece direto no dia, sem atravessar a faixa.
+        .id(dias.first?.data)
         .sensoryFeedback(.selection, trigger: selecionado)
     }
 
-    private func celula(_ dia: Dia) -> some View {
-        let ativo = dia.data == selecionado
-        return Button {
-            withAnimation(.snappy(duration: 0.25)) { selecionado = dia.data }
+    private func linhaDeDias(invertida: Bool) -> some View {
+        HStack(spacing: 0) {
+            ForEach(dias) { dia in
+                celula(dia, invertida: invertida)
+            }
+        }
+    }
+
+    private func celula(_ dia: Dia, invertida: Bool) -> some View {
+        Button {
+            selecionado = dia.data
         } label: {
             VStack(spacing: Spacing.s1) {
                 Text(dia.abreviacao)
                     .font(Font.fit7.caption)
-                    .foregroundStyle(ativo ? Color.fit7.textOnInverse : Color.fit7.textSecondary)
+                    .foregroundStyle(invertida ? Color.fit7.textOnInverse : Color.fit7.textSecondary)
                 Text(dia.numero)
                     .font(Font.fit7.headline)
                     .fontDesign(.rounded)
                     .monospacedDigit()
-                    .foregroundStyle(corDoNumero(dia, ativo: ativo))
+                    .foregroundStyle(corDoNumero(dia, invertida: invertida))
                 Circle()
-                    .fill(dia.status.corDoPonto ?? .clear)
+                    .fill(corDoPonto(dia, invertida: invertida))
                     .frame(width: 6, height: 6)
             }
             .frame(maxWidth: .infinity, minHeight: 60)
-            .background {
-                if ativo {
-                    Capsule()
-                        .fill(Color.fit7.inverseBg)
-                        .matchedGeometryEffect(id: "dia", in: selecao)
-                }
-            }
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .frame(minWidth: Metrics.touchMin)
         .accessibilityLabel(dia.descricao)
-        .accessibilityAddTraits(ativo ? .isSelected : [])
+        .accessibilityAddTraits(dia.data == selecionado ? .isSelected : [])
     }
 
-    private func corDoNumero(_ dia: Dia, ativo: Bool) -> Color {
-        if ativo { return Color.fit7.textOnInverse }
+    private func corDoNumero(_ dia: Dia, invertida: Bool) -> Color {
+        if invertida { return Color.fit7.textOnInverse }
         return dia.status == .futuro ? Color.fit7.textTertiary : Color.fit7.textPrimary
+    }
+
+    private func corDoPonto(_ dia: Dia, invertida: Bool) -> Color {
+        guard let cor = dia.status.corDoPonto else { return .clear }
+        // O ponto de "hoje" é branco; sobre a cápsula branca, fica escuro.
+        return invertida && dia.status == .hoje ? Color.fit7.textOnInverse : cor
     }
 }
 

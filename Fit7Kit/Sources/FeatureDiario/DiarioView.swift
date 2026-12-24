@@ -7,6 +7,12 @@ public struct DiarioView: View {
     @State private var viewModel: DiarioViewModel
     /// Fora do `@Observable` de propósito: as posições mudam a cada quadro da rolagem e não devem redesenhar a tela.
     @State private var zonasSemTroca = ZonasSemTrocaDeDia()
+    /// Quanto o conteúdo do dia está arrastado para o lado (pt). 0 = parado no dia escolhido.
+    @State private var arrasto: CGFloat = 0
+    /// `nil` até o arrasto mostrar a direção; `true` quando é troca de dia, `false` quando é rolagem ou swipe da linha.
+    @State private var rastreando: Bool?
+    @State private var trocando = false
+    @State private var largura: CGFloat = 0
     private let aoAdicionar: (Date, Refeicao) -> Void
 
     public init(viewModel: DiarioViewModel, aoAdicionar: @escaping (Date, Refeicao) -> Void) {
@@ -52,18 +58,30 @@ public struct DiarioView: View {
         case .erro:
             ContentUnavailableView("Não deu para abrir o diário", systemImage: "exclamationmark.triangle")
         case let .pronto(tela):
-            lista(tela)
+            VStack(spacing: 0) {
+                DaySelector(
+                    tela.dias,
+                    selecionado: Binding(
+                        get: { viewModel.diaSelecionado },
+                        set: { dia in Task { await viewModel.selecionou(dia) } }
+                    ),
+                    deslocamento: largura > 0 ? -arrasto / largura : 0
+                )
+                .padding(.horizontal, Spacing.s4)
+                .padding(.bottom, Spacing.s2)
+                pager(tela)
+            }
+            // Arrastar para o lado em qualquer ponto troca de dia, com o vizinho entrando junto com o dedo.
+            // Exceto nas linhas de alimento (o arrasto delas é o swipe de Editar/Apagar) e nos chips, que rolam de lado.
+            .simultaneousGesture(arrastoEntreDias)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { largura = $0 }
         }
     }
 
     /// `List` nativa para ter swipe de apagar e editar; cada refeição é uma seção com cara de card.
-    private func lista(_ tela: DiarioTela) -> some View {
+    private func lista(_ tela: DiarioTela, interativa: Bool) -> some View {
         List {
             Group {
-                DaySelector(tela.dias, selecionado: Binding(
-                    get: { viewModel.diaSelecionado },
-                    set: { dia in Task { await viewModel.selecionou(dia) } }
-                ))
                 resumo(tela)
                 if !viewModel.chips.isEmpty {
                     chips.zonaSemTrocaDeDia("chips", em: zonasSemTroca)
@@ -75,7 +93,11 @@ public struct DiarioView: View {
             .listRowInsets(EdgeInsets(top: Spacing.s2, leading: 0, bottom: Spacing.s2, trailing: 0))
 
             ForEach(tela.secoes) { secao in
-                Section { secaoDeRefeicao(secao) }
+                // Página vizinha abre como o dia vai abrir ao chegar: refeições com itens e a do horário, se for hoje.
+                let aberta = interativa
+                    ? viewModel.abertas.contains(secao.refeicao)
+                    : !secao.linhas.isEmpty || (tela.ehHoje && secao.refeicao == viewModel.refeicaoSugerida)
+                Section { secaoDeRefeicao(secao, aberta: aberta) }
             }
         }
         #if os(iOS)
@@ -84,13 +106,9 @@ public struct DiarioView: View {
         #endif
         .scrollContentBackground(.hidden)
         .contentMargins(.bottom, Metrics.fabSize + Spacing.s8, for: .scrollContent)
-        // Arrastar para o lado em qualquer ponto troca de dia, como no Calendário e no MyFitnessPal.
-        // Exceto nas linhas de alimento (o arrasto delas é o swipe de Editar/Apagar) e nos chips, que rolam de lado.
-        .simultaneousGesture(trocaDeDia)
     }
 
-    @ViewBuilder private func secaoDeRefeicao(_ secao: DiarioTela.Secao) -> some View {
-        let aberta = viewModel.abertas.contains(secao.refeicao)
+    @ViewBuilder private func secaoDeRefeicao(_ secao: DiarioTela.Secao, aberta: Bool) -> some View {
         HStack(spacing: 0) {
             cabecalho(secao, aberta: aberta)
             Button {
@@ -258,13 +276,65 @@ public struct DiarioView: View {
 }
 
 extension DiarioView {
-    private var trocaDeDia: some Gesture {
-        DragGesture(minimumDistance: 24, coordinateSpace: .global)
-            .onEnded { arrasto in
-                let horizontal = arrasto.translation.width
-                guard abs(horizontal) > 60, abs(horizontal) > abs(arrasto.translation.height) * 1.5,
-                      !zonasSemTroca.contem(arrasto.startLocation) else { return }
-                Task { await viewModel.deslizou(horizontal < 0 ? 1 : -1) }
+    /// Dia anterior, dia escolhido e dia seguinte lado a lado; só o do meio recebe toques.
+    private func pager(_ tela: DiarioTela) -> some View {
+        let paginas = [viewModel.vizinhos[-1], tela, viewModel.vizinhos[1]].compactMap(\.self)
+        let atual = viewModel.vizinhos[-1] == nil ? 0 : 1
+        return GeometryReader { geometria in
+            HStack(spacing: 0) {
+                ForEach(paginas, id: \.dia) { pagina in
+                    let interativa = pagina.dia == tela.dia
+                    lista(pagina, interativa: interativa)
+                        .frame(width: geometria.size.width)
+                        .allowsHitTesting(interativa)
+                        .accessibilityHidden(!interativa)
+                }
+            }
+            .fixedSize(horizontal: true, vertical: false)
+            .offset(x: -CGFloat(atual) * geometria.size.width + arrasto)
+        }
+        .clipped()
+    }
+
+    private var arrastoEntreDias: some Gesture {
+        DragGesture(minimumDistance: 12, coordinateSpace: .global)
+            .onChanged { valor in
+                guard !trocando else { return }
+                if rastreando == nil {
+                    let horizontal = abs(valor.translation.width)
+                    let vertical = abs(valor.translation.height)
+                    guard max(horizontal, vertical) > 12 else { return }
+                    rastreando = horizontal > vertical * 1.2 && !zonasSemTroca.contem(valor.startLocation)
+                }
+                guard rastreando == true else { return }
+                let deslocado = valor.translation.width
+                // Sem vizinho carregado, resiste como a borda de uma lista do iOS.
+                arrasto = viewModel.vizinhos[deslocado < 0 ? 1 : -1] == nil ? deslocado * 0.25 : deslocado
+            }
+            .onEnded { valor in
+                defer { rastreando = nil }
+                guard rastreando == true, !trocando, largura > 0 else { return }
+                let deslocado = valor.translation.width
+                let previsto = valor.predictedEndTranslation.width
+                let direcao = deslocado < 0 ? 1 : -1
+                let longe = abs(deslocado) > largura * 0.35 || abs(previsto) > largura * 0.6
+                let mesmoSentido = (previsto < 0) == (deslocado < 0)
+                guard longe, mesmoSentido, viewModel.vizinhos[direcao] != nil else {
+                    withAnimation(.spring(duration: 0.3, bounce: 0.15)) { arrasto = 0 }
+                    return
+                }
+                // Termina com a velocidade do dedo, como as páginas do sistema.
+                let alvo = -CGFloat(direcao) * largura
+                let restante = alvo - arrasto
+                let velocidade = restante == 0 ? 0 : min(max(valor.velocity.width / restante, 0), 12)
+                trocando = true
+                withAnimation(.interpolatingSpring(stiffness: 260, damping: 32, initialVelocity: velocidade)) {
+                    arrasto = alvo
+                } completion: {
+                    viewModel.mostrouVizinho(direcao)
+                    arrasto = 0
+                    trocando = false
+                }
             }
     }
 
@@ -284,96 +354,3 @@ extension DiarioView {
             .accessibilityHidden(true)
     }
 }
-
-/// Retângulos (coordenadas globais) onde um arrasto lateral é de outra coisa: swipe da linha ou rolagem dos chips.
-@MainActor final class ZonasSemTrocaDeDia {
-    private var retangulos: [String: CGRect] = [:]
-
-    func guardar(_ retangulo: CGRect?, chave: String) {
-        retangulos[chave] = retangulo
-    }
-
-    /// A linha ocupa a largura toda da célula, além do conteúdo: folga de 24 pt de cada lado.
-    func contem(_ ponto: CGPoint) -> Bool {
-        retangulos.values.contains { $0.insetBy(dx: -24, dy: 0).contains(ponto) }
-    }
-}
-
-private extension View {
-    /// Arrastar começando nesta view não troca de dia.
-    func zonaSemTrocaDeDia(_ chave: String, em zonas: ZonasSemTrocaDeDia) -> some View {
-        onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { zonas.guardar($0, chave: chave) }
-            .onDisappear { zonas.guardar(nil, chave: chave) }
-    }
-}
-
-#if DEBUG
-/// Semana do canvas (hoje = quinta, almoço registrado), só para o preview.
-private actor DiarioDeExemplo: RegistroRepository, MetasRepository {
-    func metas() async throws -> Metas { Metas(metaDiaria: 1850) }
-    func salvar(_: Metas) async throws {}
-    func salvar(_: [ItemRegistrado]) async throws {}
-    func remover(id _: ItemRegistrado.ID) async throws {}
-
-    func itens(de inicio: Date, ate _: Date) async throws -> [ItemRegistrado] {
-        func dia(_ deslocamento: Int, hora: Int = 12) -> Date {
-            let base = Calendar.current.date(byAdding: .day, value: deslocamento, to: inicio) ?? inicio
-            return Calendar.current.date(bySettingHour: hora, minute: 0, second: 0, of: base) ?? base
-        }
-        func item(_ nome: String, _ gramas: Double, _ kcal: Double, _ refeicao: Refeicao, em data: Date) -> ItemRegistrado {
-            ItemRegistrado(
-                data: data,
-                refeicao: refeicao,
-                nome: nome,
-                alimentoID: nil,
-                gramas: gramas,
-                nutrientes: Nutrientes(kcal: kcal, proteina: kcal * 0.08, carboidrato: kcal * 0.1, gordura: kcal * 0.03)
-            )
-        }
-        return [
-            item("Dia inteiro", 0, 1780, .almoco, em: dia(0)),
-            item("Dia inteiro", 0, 2090, .almoco, em: dia(1)),
-            item("Dia inteiro", 0, 1640, .almoco, em: dia(2)),
-            item("Pão francês com ovo", 120, 412, .cafeDaManha, em: dia(3, hora: 8)),
-            item("Arroz branco cozido", 95, 122, .almoco, em: dia(3)),
-            item("Feijão preto cozido", 75, 58, .almoco, em: dia(3)),
-            item("Frango à milanesa", 170, 408, .almoco, em: dia(3)),
-            item("Whey protein isolado", 30, 120, .lanche, em: dia(3, hora: 16)),
-        ]
-    }
-}
-
-private struct PresetsDeExemplo: PresetRepository {
-    func todos() async throws -> [Preset] {
-        [Preset(nome: "Jantar Leve"), Preset(nome: "Café Padrão"), Preset(nome: "Almoço Nutri")]
-    }
-
-    func salvar(_: Preset) async throws {}
-    func remover(id _: Preset.ID) async throws {}
-}
-
-private struct QuintaAsTreze: Relogio {
-    var agora: Date {
-        let semana = Semana.intervalo(contendo: Date(), inicioSemana: 2)
-        return Calendar.current.date(byAdding: .hour, value: 3 * 24 + 13, to: semana.start) ?? Date()
-    }
-}
-
-#Preview {
-    let exemplo = DiarioDeExemplo()
-    let relogio = QuintaAsTreze()
-    PreviewTemas {
-        DiarioView(
-            viewModel: DiarioViewModel(
-                obterDiario: ObterDiario(registros: exemplo, metas: exemplo, relogio: relogio),
-                presets: GerenciarPresets(presets: PresetsDeExemplo()),
-                registrarPreset: RegistrarPreset(registros: exemplo, relogio: relogio),
-                editar: EditarDiario(registros: exemplo, relogio: relogio),
-                relogio: relogio
-            ),
-            aoAdicionar: { _, _ in }
-        )
-        .frame(height: 900)
-    }
-}
-#endif
