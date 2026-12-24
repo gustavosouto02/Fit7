@@ -43,8 +43,10 @@ public final class RegistroViewModel {
     /// Medidas do alimento selecionado e a quantidade que já vem marcada.
     public private(set) var opcoes: OpcoesDeQuantidade?
     public private(set) var salvando = false
-    /// Vira `true` depois de gravar; a tela fecha o sheet.
+    /// Vira `true` depois de gravar preset ou revisão da IA; a tela fecha o sheet.
     public private(set) var concluido = false
+    /// Itens gravados pela Busca nesta abertura do sheet. A Busca não fecha: a pessoa vai somando.
+    public private(set) var adicionados: [ItemRegistrado] = []
     public private(set) var presets: [Preset] = []
     /// Texto e Foto; `nil` quando a IA não está configurada (sem `Fit7ProxyURL`).
     public let analise: AnaliseViewModel?
@@ -179,6 +181,14 @@ public final class RegistroViewModel {
         "Adicionar ao \(modoEscolha ? "preset" : refeicao.titulo)"
     }
 
+    /// "2 adicionados · 341 kcal"; `nil` antes do primeiro.
+    public var resumoDosAdicionados: String? {
+        guard !adicionados.isEmpty else { return nil }
+        let kcal = adicionados.reduce(0) { $0 + $1.nutrientes.kcal }
+        let rotulo = adicionados.count == 1 ? "adicionado" : "adicionados"
+        return "\(adicionados.count) \(rotulo) · \(Formatadores.kcal(kcal)) kcal"
+    }
+
     public func adicionar(_ quantidade: Quantidade) async {
         guard let selecionado, !salvando else { return }
         await obterMedidas?.lembrar(quantidade, de: selecionado.id)
@@ -191,9 +201,12 @@ public final class RegistroViewModel {
         salvando = true
         defer { salvando = false }
         do {
-            try await registrarItens(selecionado, quantidade: quantidade, refeicao: refeicao, dia: dia)
+            let item = try await registrarItens(selecionado, quantidade: quantidade, refeicao: refeicao, dia: dia)
             self.selecionado = nil
-            concluido = true
+            adicionados.append(item)
+            // Pronto para o próximo alimento.
+            termo = ""
+            resultados = []
         } catch {
             Log.logger("registro").error("Falha ao registrar: \(error.localizedDescription, privacy: .public)")
             aviso = "Não deu para salvar. Tente de novo."
