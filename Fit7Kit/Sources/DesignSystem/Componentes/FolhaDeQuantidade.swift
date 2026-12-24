@@ -1,7 +1,7 @@
 import Core
 import SwiftUI
 
-/// Quanto do alimento: kcal da quantidade, stepper e a lista de medidas (Gramas primeiro).
+/// Quanto do alimento: kcal da quantidade, número editável com −/+, atalhos e a lista de medidas (Gramas primeiro).
 /// Vai num sheet de altura média; usada na Busca, na revisão da IA, no editor de preset e no Diário.
 /// Não conhece o domínio: recebe medidas como nome + gramas e devolve a medida escolhida e o número.
 public struct FolhaDeQuantidade: View {
@@ -41,7 +41,9 @@ public struct FolhaDeQuantidade: View {
     /// `nil` = Gramas.
     @State private var medida: Medida?
     @State private var numero: Double
-    @State private var editandoGramas = false
+    @State private var editando = false
+    /// O que está no campo enquanto a pessoa digita ("150", "1,5"). Cada número válido já vale para a kcal.
+    @State private var texto = ""
     @FocusState private var campoFocado: Bool
 
     /// - Parameters:
@@ -69,6 +71,8 @@ public struct FolhaDeQuantidade: View {
 
     private var gramas: Double { medida.map { numero * $0.gramas } ?? numero }
     private var passo: Double { medida == nil ? 10 : 0.5 }
+    /// Atalhos de um toque, como no MacroFactor e no Yazio.
+    private var atalhos: [Double] { medida == nil ? [50, 100, 150, 200] : [0.5, 1, 1.5, 2] }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s4) {
@@ -92,6 +96,7 @@ public struct FolhaDeQuantidade: View {
                     stepper
                 }
             }
+            linhaDeAtalhos
             listaDeMedidas
             Spacer(minLength: 0)
             Button(botao) { aoConfirmar(medida, numero) }
@@ -100,6 +105,16 @@ public struct FolhaDeQuantidade: View {
         .padding(Spacing.s4)
         .background(Color.fit7.bgElevated)
         .sensoryFeedback(.selection, trigger: numero)
+        #if os(iOS)
+        .toolbar {
+            // O teclado numérico não tem tecla de retorno.
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("OK") { campoFocado = false }
+                    .fontWeight(.semibold)
+            }
+        }
+        #endif
     }
 
     private var resumo: some View {
@@ -128,9 +143,9 @@ public struct FolhaDeQuantidade: View {
 
     private var stepper: some View {
         HStack(spacing: 0) {
-            botaoDoStepper("minus", rotulo: "Menos") { numero = max(passo, numero - passo) }
+            botaoDoStepper("minus", rotulo: "Menos") { mudar(numero - passo) }
             centroDoStepper
-            botaoDoStepper("plus", rotulo: "Mais") { numero += passo }
+            botaoDoStepper("plus", rotulo: "Mais") { mudar(numero + passo) }
         }
         .frame(height: Metrics.chipHeight)
         .background(Color.fit7.bgFill, in: .capsule)
@@ -139,36 +154,53 @@ public struct FolhaDeQuantidade: View {
         .accessibilityValue(medida == nil ? "\(Formatadores.gramas(numero)) gramas" : Formatadores.fracao(numero))
         .accessibilityAdjustableAction { direcao in
             switch direcao {
-            case .increment: numero += passo
-            case .decrement: numero = max(passo, numero - passo)
+            case .increment: mudar(numero + passo)
+            case .decrement: mudar(numero - passo)
             @unknown default: break
             }
         }
     }
 
+    /// Toque no número abre o teclado, em gramas ou na medida (decimal com vírgula).
     @ViewBuilder private var centroDoStepper: some View {
-        if editandoGramas {
-            TextField("", value: $numero, format: .number.precision(.fractionLength(0)))
+        if editando {
+            TextField("", text: $texto)
                 .focused($campoFocado)
                 .multilineTextAlignment(.center)
                 #if os(iOS)
-                .keyboardType(.numberPad)
+                .keyboardType(medida == nil ? .numberPad : .decimalPad)
                 #endif
-                .onSubmit { editandoGramas = false }
-                .onChange(of: campoFocado) { _, focado in if !focado { editandoGramas = false } }
+                .onChange(of: texto) { _, novo in
+                    if let valor = Self.valor(de: novo), valor > 0 { numero = min(valor, medida == nil ? 5000 : 50) }
+                }
+                .onChange(of: campoFocado) { _, focado in if !focado { editando = false } }
                 .font(Font.fit7.kpiSmall)
-                .frame(minWidth: 64)
+                .monospacedDigit()
+                .frame(minWidth: 72)
                 .onAppear { campoFocado = true }
         } else {
             Text(medida == nil ? "\(Formatadores.gramas(numero)) g" : Formatadores.fracao(numero))
                 .font(Font.fit7.kpiSmall)
                 .monospacedDigit()
                 .contentTransition(.numericText())
-                .frame(minWidth: 64)
+                .frame(minWidth: 72, minHeight: Metrics.chipHeight)
                 .contentShape(.rect)
-                // Em gramas, tocar no número abre o teclado.
-                .onTapGesture { if medida == nil { editandoGramas = true } }
+                .onTapGesture {
+                    texto = numero.formatted(.number.precision(.fractionLength(0 ... 2)).grouping(.never).locale(Formatadores.locale))
+                    editando = true
+                }
+                .accessibilityHint("Toque para digitar")
         }
+    }
+
+    private func mudar(_ valor: Double) {
+        campoFocado = false
+        numero = max(passo, valor)
+    }
+
+    /// "1,5", "1.5" ou "150" → número; vazio ou inválido → `nil`.
+    static func valor(de texto: String) -> Double? {
+        Double(texto.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: "."))
     }
 
     private func botaoDoStepper(_ simbolo: String, rotulo: String, acao: @escaping () -> Void) -> some View {
@@ -179,8 +211,48 @@ public struct FolhaDeQuantidade: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        // Segurar repete, como o Stepper do sistema.
+        .buttonRepeatBehavior(.enabled)
         .foregroundStyle(Color.fit7.textPrimary)
         .accessibilityLabel(rotulo)
+    }
+
+    /// Trocar de medida mantém o que já foi escolhido: em gramas, as gramas de agora; numa medida, 1.
+    private func escolher(_ opcao: Medida?) {
+        guard opcao != medida else { return }
+        campoFocado = false
+        withAnimation(.snappy) {
+            if opcao == nil {
+                numero = gramas.rounded()
+            } else {
+                numero = 1
+            }
+            medida = opcao
+        }
+    }
+}
+
+extension FolhaDeQuantidade {
+    private var linhaDeAtalhos: some View {
+        HStack(spacing: Spacing.s2) {
+            ForEach(atalhos, id: \.self) { valor in
+                let marcado = abs(valor - numero) < 0.001
+                Button {
+                    campoFocado = false
+                    withAnimation(.snappy) { numero = valor }
+                } label: {
+                    Text(medida == nil ? "\(Formatadores.gramas(valor)) g" : Formatadores.fracao(valor))
+                        .font(Font.fit7.subheadline.weight(.semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(marcado ? Color.fit7.textOnInverse : Color.fit7.textPrimary)
+                        .frame(maxWidth: .infinity, minHeight: Metrics.chipHeight)
+                        .background(marcado ? Color.fit7.inverseBg : Color.fit7.bgFill, in: .capsule)
+                        .contentShape(.capsule)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(marcado ? .isSelected : [])
+            }
+        }
     }
 
     private var listaDeMedidas: some View {
@@ -231,19 +303,6 @@ public struct FolhaDeQuantidade: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(marcada ? .isSelected : [])
-    }
-
-    /// Trocar de medida mantém o que já foi escolhido: em gramas, as gramas de agora; numa medida, 1.
-    private func escolher(_ opcao: Medida?) {
-        guard opcao != medida else { return }
-        withAnimation(.snappy) {
-            if opcao == nil {
-                numero = gramas.rounded()
-            } else {
-                numero = 1
-            }
-            medida = opcao
-        }
     }
 }
 

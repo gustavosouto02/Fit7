@@ -50,7 +50,7 @@ struct RootView: View {
             DiarioView(viewModel: diario) { dia, refeicao in
                 registro = PedidoDeRegistro(dia: dia, refeicao: refeicao)
             }
-            .tabItem { Label("Diário", systemImage: "list.bullet") }
+            .tabItem { Label("Diário", systemImage: "fork.knife") }
             .tag(Aba.diario)
 
             SemanaView(viewModel: semana)

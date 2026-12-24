@@ -105,17 +105,30 @@ public struct RegistroView: View {
                 StatusBadge("Sem conexão: só a TACO", icone: "wifi.slash", tipo: .neutro)
                     .padding(.horizontal, Spacing.s4)
             }
-            List(viewModel.resultados) { resultado in
-                Button { Task { await viewModel.escolheu(resultado.alimento) } } label: {
-                    linha(resultado)
+            let mostrandoRecentes = viewModel.termo.isEmpty && !viewModel.recentes.isEmpty
+            List {
+                Section {
+                    ForEach(mostrandoRecentes ? viewModel.recentes : viewModel.resultados) { resultado in
+                        Button { Task { await viewModel.escolheu(resultado.alimento) } } label: {
+                            linha(resultado)
+                        }
+                        .listRowBackground(
+                            viewModel.selecionado?.id == resultado.id ? Color.fit7.bgFillPressed : Color.fit7.bgElevated
+                        )
+                    }
+                } header: {
+                    if mostrandoRecentes {
+                        Text("Recentes")
+                            .font(Font.fit7.footnote)
+                            .foregroundStyle(Color.fit7.textSecondary)
+                    }
                 }
-                .listRowBackground(
-                    viewModel.selecionado?.id == resultado.id ? Color.fit7.bgFillPressed : Color.fit7.bgElevated
-                )
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
+            .scrollDismissesKeyboard(.immediately)
         }
+        .task { await viewModel.carregarRecentes() }
         .task(id: viewModel.termo) {
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
@@ -197,6 +210,35 @@ public struct RegistroView: View {
         .background(Color.fit7.bgFill, in: .rect(cornerRadius: Radius.md, style: .continuous))
     }
 
+    /// Quantidade em gramas ou medida caseira (IBGE, rótulo), com a kcal da escolha.
+    @ViewBuilder private func folhaDeQuantidade(_ alimento: Alimento) -> some View {
+        if let opcoes = viewModel.opcoes {
+            FolhaDeQuantidade(
+                titulo: alimento.nome,
+                detalhe: alimento.fonte == .taco ? "TACO" : alimento.detalhe,
+                porCemGramas: alimento.porCemGramas,
+                opcoes: opcoes,
+                botao: viewModel.tituloDoBotao
+            ) { quantidade in
+                Task { await viewModel.adicionar(quantidade) }
+            }
+            .presentationDetents([.medium, .large])
+            .presentationBackground(Color.fit7.bgElevated)
+        }
+    }
+
+    #if os(iOS)
+    private var leitor: some View {
+        LeitorDeCodigoDeBarras { codigo in
+            lendoCodigo = false
+            Task { await viewModel.leuCodigoDeBarras(codigo) }
+        }
+        .ignoresSafeArea()
+    }
+    #endif
+}
+
+extension RegistroView {
     private func linha(_ resultado: RegistroViewModel.Resultado) -> some View {
         HStack(spacing: Spacing.s3) {
             VStack(alignment: .leading, spacing: 2) {
@@ -221,23 +263,6 @@ public struct RegistroView: View {
         .accessibilityHint("Toque para escolher a quantidade.")
     }
 
-    /// Quantidade em gramas ou medida caseira (IBGE, rótulo), com a kcal da escolha.
-    @ViewBuilder private func folhaDeQuantidade(_ alimento: Alimento) -> some View {
-        if let opcoes = viewModel.opcoes {
-            FolhaDeQuantidade(
-                titulo: alimento.nome,
-                detalhe: alimento.fonte == .taco ? "TACO" : alimento.detalhe,
-                porCemGramas: alimento.porCemGramas,
-                opcoes: opcoes,
-                botao: viewModel.tituloDoBotao
-            ) { quantidade in
-                Task { await viewModel.adicionar(quantidade) }
-            }
-            .presentationDetents([.medium, .large])
-            .presentationBackground(Color.fit7.bgElevated)
-        }
-    }
-
     private var seletorDeRefeicao: some View {
         Menu {
             Picker("Refeição", selection: $viewModel.refeicao) {
@@ -255,16 +280,6 @@ public struct RegistroView: View {
         }
         .accessibilityLabel("Refeição: \(viewModel.refeicao.titulo)")
     }
-
-    #if os(iOS)
-    private var leitor: some View {
-        LeitorDeCodigoDeBarras { codigo in
-            lendoCodigo = false
-            Task { await viewModel.leuCodigoDeBarras(codigo) }
-        }
-        .ignoresSafeArea()
-    }
-    #endif
 }
 
 #if DEBUG

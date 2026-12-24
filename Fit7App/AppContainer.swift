@@ -87,6 +87,7 @@ final class AppContainer {
                 )
             },
             obterMedidas: obterMedidas,
+            alimentosRecentes: AlimentosRecentes(registros: registros),
             aoEscolher: aoEscolher
         )
     }

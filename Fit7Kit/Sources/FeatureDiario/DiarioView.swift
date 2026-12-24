@@ -17,6 +17,13 @@ public struct DiarioView: View {
             conteudo
                 .background(Color.fit7.bgBase)
                 .navigationTitle("Diário")
+                .toolbar {
+                    if case let .pronto(tela) = viewModel.estado, !tela.ehHoje {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button("Hoje") { Task { await viewModel.voltouParaHoje() } }
+                        }
+                    }
+                }
         }
         .overlay(alignment: .bottomTrailing) { botaoAdicionar }
         .overlay(alignment: .bottom) { faixaDesfazer }
@@ -51,16 +58,22 @@ public struct DiarioView: View {
     private func lista(_ tela: DiarioTela) -> some View {
         List {
             Group {
-                DaySelector(tela.dias, selecionado: Binding(
-                    get: { viewModel.diaSelecionado },
-                    set: { dia in Task { await viewModel.selecionou(dia) } }
-                ))
-                resumo(tela)
+                Group {
+                    DaySelector(tela.dias, selecionado: Binding(
+                        get: { viewModel.diaSelecionado },
+                        set: { dia in Task { await viewModel.selecionou(dia) } }
+                    ))
+                    resumo(tela)
+                }
+                // Arrastar para o lado na faixa de dias ou no card troca de dia, como no Calendário e no MyFitnessPal.
+                // Fica fora das linhas de alimento, onde o arrasto é do swipe de Editar/Apagar.
+                .gesture(trocaDeDia)
                 if !viewModel.chips.isEmpty { chips }
             }
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets(top: Spacing.s2, leading: Spacing.s4, bottom: Spacing.s2, trailing: Spacing.s4))
+            // A célula da List já tem o recuo da seção; sem recuo extra, o card alinha com os cards das refeições.
+            .listRowInsets(EdgeInsets(top: Spacing.s2, leading: 0, bottom: Spacing.s2, trailing: 0))
 
             ForEach(tela.secoes) { secao in
                 Section { secaoDeRefeicao(secao) }
@@ -214,6 +227,7 @@ public struct DiarioView: View {
                         .monospacedDigit()
                         .foregroundStyle(Color.fit7.textSecondary)
                 }
+                barraDeProgresso(tela)
                 Text(tela.macros)
                     .font(Font.fit7.caption2)
                     .monospacedDigit()
@@ -236,6 +250,33 @@ public struct DiarioView: View {
         .accessibilityLabel("Registrar refeição")
         .padding(.trailing, Spacing.s4)
         .padding(.bottom, Spacing.s4)
+    }
+}
+
+extension DiarioView {
+    private var trocaDeDia: some Gesture {
+        DragGesture(minimumDistance: 24)
+            .onEnded { arrasto in
+                let horizontal = arrasto.translation.width
+                guard abs(horizontal) > 60, abs(horizontal) > abs(arrasto.translation.height) * 1.5 else { return }
+                Task { await viewModel.deslizou(horizontal < 0 ? 1 : -1) }
+            }
+    }
+
+    private func barraDeProgresso(_ tela: DiarioTela) -> some View {
+        Capsule()
+            .fill(Color.fit7.bgFill)
+            .frame(height: 6)
+            .overlay(alignment: .leading) {
+                GeometryReader { geometria in
+                    Capsule()
+                        .fill(tela.passou ? Color.fit7.warning : Color.fit7.textPrimary)
+                        .frame(width: geometria.size.width * tela.progresso)
+                }
+            }
+            .clipShape(.capsule)
+            .animation(.snappy, value: tela.progresso)
+            .accessibilityHidden(true)
     }
 }
 
