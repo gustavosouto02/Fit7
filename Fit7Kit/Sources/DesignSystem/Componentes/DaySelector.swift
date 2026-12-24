@@ -39,46 +39,50 @@ public struct DaySelector: View {
 
     private let dias: [Dia]
     @Binding private var selecionado: Date
-    private let deslocamento: CGFloat
+    private let posicao: CGFloat?
 
-    /// - Parameter deslocamento: quanto a cápsula sai do dia escolhido, em dias (−1…1), enquanto o conteúdo é arrastado.
-    public init(_ dias: [Dia], selecionado: Binding<Date>, deslocamento: CGFloat = 0) {
+    /// - Parameters:
+    ///   - selecionado: recebe o dia tocado.
+    ///   - posicao: onde a cápsula está, em dias a partir do primeiro (2 = quarta; 2,4 = a caminho da quinta).
+    ///     Quem tem um pager passa aqui a página mostrada mais o arrasto, calculados juntos: assim a cápsula
+    ///     nunca vê um dia diferente da página. Sem ela, a cápsula fica no `selecionado` e desliza ao tocar.
+    public init(_ dias: [Dia], selecionado: Binding<Date>, posicao: CGFloat? = nil) {
         self.dias = dias
         _selecionado = selecionado
-        self.deslocamento = deslocamento
+        self.posicao = posicao
     }
 
-    private var indice: Int? { dias.firstIndex { $0.data == selecionado } }
+    /// Índice de um dia na faixa (mesmo dia do calendário, qualquer hora).
+    public static func indice(de dia: Date, em dias: [Dia]) -> Int? {
+        dias.firstIndex { Calendar.current.isDate($0.data, inSameDayAs: dia) }
+    }
 
     public var body: some View {
-        // Lidos aqui, e não dentro do GeometryReader: o conteúdo dele é avaliado depois, no layout, e a
-        // troca de dia chegava alguns quadros atrasada em relação ao deslocamento. No fim do deslize,
-        // o deslocamento zerava antes do dia novo chegar e a cápsula voltava ao dia antigo por um instante.
-        // Lidos juntos, dia escolhido + deslocamento valem o mesmo antes e depois da troca.
-        let indiceAtual = indice
-        let emDias = CGFloat(indiceAtual ?? 0) + deslocamento
+        let indiceSelecionado = Self.indice(de: selecionado, em: dias)
+        let emDias = posicao ?? CGFloat(indiceSelecionado ?? 0)
+        let visivel = posicao != nil || indiceSelecionado != nil
         GeometryReader { geometria in
             let largura = geometria.size.width / CGFloat(max(dias.count, 1))
-            let posicao = emDias * largura
+            let deslocamento = emDias * largura
             ZStack(alignment: .leading) {
                 Capsule()
                     .fill(Color.fit7.inverseBg)
                     .frame(width: largura)
-                    .offset(x: posicao)
-                    .opacity(indiceAtual == nil ? 0 : 1)
+                    .offset(x: deslocamento)
+                    .opacity(visivel ? 1 : 0)
                 linhaDeDias(invertida: false)
                 // Mesma linha com as cores sobre a cápsula, recortada por ela: o texto troca de cor
                 // exatamente onde a cápsula passa, em qualquer ponto do arrasto.
                 linhaDeDias(invertida: true)
                     .mask(alignment: .leading) {
-                        Capsule().frame(width: largura).offset(x: posicao)
+                        Capsule().frame(width: largura).offset(x: deslocamento)
                     }
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
         }
-        // Toque num dia: desliza até ele. No fim do deslize o índice muda mas a posição não, então nada se move.
-        .animation(.snappy(duration: 0.3), value: indiceAtual)
+        // Sem pager, o toque num dia desliza a cápsula. Com pager, quem anima é quem passa a posição.
+        .animation(posicao == nil ? .snappy(duration: 0.3) : nil, value: indiceSelecionado)
         .frame(height: 60)
         .clipped()
         // Semana nova: a cápsula aparece direto no dia, sem atravessar a faixa.
