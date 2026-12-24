@@ -65,8 +65,11 @@ public struct DiarioView: View {
                         get: { viewModel.diaSelecionado },
                         set: { dia in Task { await viewModel.selecionou(dia) } }
                     ),
-                    deslocamento: largura > 0 ? -arrasto / largura : 0
+                    posicao: posicaoDaCapsula(tela)
                 )
+                // Toque num dia: a página nova chega e a cápsula desliza até ela. No fim do deslize a página
+                // também muda, mas a posição (página + arrasto) é a mesma antes e depois, e nada se move.
+                .animation(.snappy(duration: 0.3), value: tela.dia)
                 .padding(.horizontal, Spacing.s4)
                 .padding(.bottom, Spacing.s2)
                 pager(tela)
@@ -355,6 +358,13 @@ extension DiarioView {
     private static func duracao(restante: CGFloat, velocidade: CGFloat) -> Double {
         guard velocidade > 1 else { return 0.35 }
         return min(max(Double(3.5 * restante / velocidade), 0.18), 0.35)
+    }
+
+    /// Dia da página mostrada mais o arrasto, em dias. Vem dos mesmos dados que desenham a página e o
+    /// deslocamento dela: a cápsula não tem como estar num dia diferente da página.
+    private func posicaoDaCapsula(_ tela: DiarioTela) -> CGFloat? {
+        guard let indice = DaySelector.indice(de: tela.dia, em: tela.dias) else { return nil }
+        return CGFloat(indice) - (largura > 0 ? arrasto / largura : 0)
     }
 
     private func barraDeProgresso(_ tela: DiarioTela) -> some View {
