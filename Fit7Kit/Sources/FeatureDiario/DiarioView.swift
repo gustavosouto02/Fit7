@@ -106,6 +106,9 @@ public struct DiarioView: View {
         #endif
         .scrollContentBackground(.hidden)
         .contentMargins(.bottom, Metrics.fabSize + Spacing.s8, for: .scrollContent)
+        // Margem lateral fixa. A do insetGrouped vem do iOS conforme a posição da lista na tela, e a página
+        // vizinha, montada fora da tela, chegava com o card 8 pt deslocado e mais largo.
+        .contentMargins(.horizontal, Spacing.s4, for: .scrollContent)
     }
 
     @ViewBuilder private func secaoDeRefeicao(_ secao: DiarioTela.Secao, aberta: Bool) -> some View {
@@ -327,12 +330,11 @@ extension DiarioView {
                 }
                 let alvo = -CGFloat(direcao) * largura
                 trocando = true
-                // Sem mola: uma mola com a velocidade do dedo passava do dia e voltava, e a troca disparava
-                // antes de parar (o "pulinho"). A curva termina exatamente no dia, e a troca só acontece
-                // quando a animação acabou de vez (.removed).
+                // Sem mola: uma mola com a velocidade do dedo passava do dia e voltava. A curva para
+                // exatamente no dia, então a troca roda assim que ela termina (o .removed esperava mais
+                // ~0,2 s parado antes de trocar).
                 withAnimation(
-                    Self.curvaDaPagina(duracao: Self.duracao(restante: abs(alvo - arrasto), velocidade: abs(valor.velocity.width))),
-                    completionCriteria: .removed
+                    Self.curvaDaPagina(duracao: Self.duracao(restante: abs(alvo - arrasto), velocidade: abs(valor.velocity.width)))
                 ) {
                     arrasto = alvo
                 } completion: {
