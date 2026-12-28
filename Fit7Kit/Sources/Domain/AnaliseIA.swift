@@ -35,6 +35,8 @@ public enum ErroDeAnalise: Error, Sendable, Equatable {
     case limiteDiario
     /// Sem App Attest (simulador ou aparelho antigo).
     case aparelhoNaoSuportado
+    /// Todos os modelos sobrecarregados ou sem cota agora: vale tentar de novo em instantes.
+    case iaOcupada
     case servidor
 }
 

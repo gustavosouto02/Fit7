@@ -209,6 +209,7 @@ public final class AnaliseViewModel {
         case .semConexao: "Sem conexão. A Busca funciona offline."
         case .limiteDiario: "Limite de análises de hoje atingido. Use a Busca ou os presets."
         case .aparelhoNaoSuportado: "A análise por IA precisa de um iPhone (não roda no simulador)."
+        case .iaOcupada: "A IA está ocupada agora. Tente de novo em instantes ou use a Busca."
         case .servidor: "A análise não respondeu. Tente de novo ou use a Busca."
         }
     }

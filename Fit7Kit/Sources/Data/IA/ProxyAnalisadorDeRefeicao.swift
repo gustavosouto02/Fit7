@@ -1,6 +1,8 @@
+import Core
 import Domain
 import Foundation
 import Infrastructure
+import OSLog
 
 /// Resposta do `fit7-proxy`: `POST /v1/analisar/texto` e `/foto`.
 struct ItensAnalisadosDTO: Decodable, Sendable {
@@ -20,11 +22,14 @@ enum ItemAnalisadoMapper {
     }
 
     static func erro(_ erro: any Error) -> ErroDeAnalise {
+        // Só o tipo do erro e o status HTTP, nunca o texto ou a foto: aparece no console do Xcode.
+        Log.logger("ia").error("Análise falhou: \(String(describing: erro), privacy: .public)")
         switch erro as? ErroDoProxy {
-        case .semConexao: .semConexao
-        case .limiteDiario: .limiteDiario
-        case .naoSuportado: .aparelhoNaoSuportado
-        case .naoAutorizado, .servidor, nil: .servidor
+        case .semConexao: return .semConexao
+        case .limiteDiario: return .limiteDiario
+        case .naoSuportado: return .aparelhoNaoSuportado
+        case .ocupado: return .iaOcupada
+        case .naoAutorizado, .servidor, nil: return .servidor
         }
     }
 }
