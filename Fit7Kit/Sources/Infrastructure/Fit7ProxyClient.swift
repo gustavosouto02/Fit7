@@ -11,6 +11,8 @@ public enum ErroDoProxy: Error, Equatable, Sendable {
     case limiteDiario
     /// Sem App Attest (simulador, Mac ou aparelho sem Secure Enclave).
     case naoSuportado
+    /// 503 do proxy: o Gemini está sobrecarregado ou sem cota em todos os modelos.
+    case ocupado
     case servidor(status: Int)
 }
 
@@ -108,7 +110,8 @@ public actor Fit7ProxyClient {
         var pedido = URLRequest(url: base.appending(path: caminho))
         pedido.httpMethod = "POST"
         pedido.httpBody = corpo
-        pedido.timeoutInterval = 20
+        // O proxy desiste em 28 s (troca de modelo e de formato incluídas); o app espera um pouco mais.
+        pedido.timeoutInterval = 35
         pedido.setValue("application/json", forHTTPHeaderField: "Content-Type")
         pedido.setValue(chave, forHTTPHeaderField: "X-Fit7-Chave")
         pedido.setValue(assercao.base64EncodedString(), forHTTPHeaderField: "X-Fit7-Assercao")
@@ -157,6 +160,7 @@ public actor Fit7ProxyClient {
         case 200 ..< 300: return dados
         case 401: throw ErroDoProxy.naoAutorizado
         case 429: throw ErroDoProxy.limiteDiario
+        case 503: throw ErroDoProxy.ocupado
         default: throw ErroDoProxy.servidor(status: status)
         }
     }
