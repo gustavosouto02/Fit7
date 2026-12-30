@@ -1,26 +1,17 @@
 import SwiftUI
 
 /// Carregamento depois de enviar texto ou foto para a IA: N linhas-esqueleto com brilho.
-/// O badge muda com o tempo: "Analisando…" → "Quase lá…" (4 s) → ações de saída (12 s).
+/// O badge muda com o tempo: "Analisando…" → "Quase lá…" (4 s). Sem botões aqui: tentar de novo e
+/// buscar manualmente só aparecem quando a análise falha de fato (estado de erro da tela).
 public struct AISkeleton: View {
     private let linhas: Int
     private let enviado: String?
     private let inicio: Date
-    private let aoTentarDeNovo: () -> Void
-    private let aoBuscarManualmente: () -> Void
 
-    public init(
-        linhas: Int,
-        enviado: String? = nil,
-        inicio: Date,
-        aoTentarDeNovo: @escaping () -> Void,
-        aoBuscarManualmente: @escaping () -> Void
-    ) {
+    public init(linhas: Int, enviado: String? = nil, inicio: Date) {
         self.linhas = max(linhas, 1)
         self.enviado = enviado
         self.inicio = inicio
-        self.aoTentarDeNovo = aoTentarDeNovo
-        self.aoBuscarManualmente = aoBuscarManualmente
     }
 
     public var body: some View {
@@ -38,17 +29,7 @@ public struct AISkeleton: View {
                         .redacted(reason: .placeholder)
                         .modifier(Brilho())
                 }
-                if decorrido >= 12 {
-                    HStack(spacing: Spacing.s2) {
-                        Button("Tentar de novo", action: aoTentarDeNovo)
-                            .buttonStyle(.fit7Secundario)
-                        Button("Buscar manualmente", action: aoBuscarManualmente)
-                            .buttonStyle(.fit7Secundario)
-                    }
-                    .transition(.opacity)
-                }
             }
-            .animation(.easeOut(duration: 0.15), value: decorrido >= 12)
         }
         .accessibilityElement(children: .contain)
     }
@@ -80,9 +61,7 @@ private struct Brilho: ViewModifier {
         AISkeleton(
             linhas: 3,
             enviado: "80g arroz, 70g feijão, 100g frango grelhado",
-            inicio: Date(),
-            aoTentarDeNovo: {},
-            aoBuscarManualmente: {}
+            inicio: Date()
         )
     }
 }
