@@ -16,14 +16,8 @@ struct AnaliseView: View {
             if modo == .foto { EntradaDeFoto(analise: analise) } else { EntradaDeTexto(analise: analise) }
         case let .analisando(inicio):
             ScrollView {
-                AISkeleton(
-                    linhas: 3,
-                    enviado: analise.enviado,
-                    inicio: inicio,
-                    aoTentarDeNovo: { Task { await analise.tentarDeNovo() } },
-                    aoBuscarManualmente: { registro.modo = .busca }
-                )
-                .padding(Spacing.s4)
+                AISkeleton(linhas: 3, enviado: analise.enviado, inicio: inicio)
+                    .padding(Spacing.s4)
             }
         case .revisao:
             RevisaoDaAnalise(analise: analise, registro: registro)
