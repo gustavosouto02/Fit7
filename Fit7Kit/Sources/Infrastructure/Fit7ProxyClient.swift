@@ -174,15 +174,13 @@ public actor Fit7ProxyClient {
             // O código do URLError diz o que houve: -1001 tempo esgotado, -1003 host não encontrado,
             // -1009 sem internet, -1200 TLS, -1005 conexão perdida.
             let codigo = (error as? URLError)?.code.rawValue ?? 0
-            let segundos = Date().timeIntervalSince(inicio)
+            let ms = Int(Date().timeIntervalSince(inicio) * 1000)
             let motivo = error.localizedDescription
-            Self.log.error(
-                "\(caminho, privacy: .public) falhou em \(segundos, format: .fixed(precision: 1)) s: URLError \(codigo) \(motivo, privacy: .public)"
-            )
+            Self.log.error("\(caminho, privacy: .public) falhou em \(ms) ms: URLError \(codigo) \(motivo, privacy: .public)")
             throw ErroDoProxy.semConexao
         }
         let status = (resposta as? HTTPURLResponse)?.statusCode ?? 0
-        Self.log.info("\(caminho, privacy: .public) → \(status) em \(Date().timeIntervalSince(inicio), format: .fixed(precision: 1)) s")
+        Self.log.info("\(caminho, privacy: .public) → \(status) em \(Int(Date().timeIntervalSince(inicio) * 1000)) ms")
         switch status {
         case 200 ..< 300: return dados
         case 401: throw ErroDoProxy.naoAutorizado
