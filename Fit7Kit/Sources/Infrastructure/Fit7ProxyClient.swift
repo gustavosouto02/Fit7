@@ -1,5 +1,7 @@
+import Core
 import CryptoKit
 import Foundation
+import OSLog
 #if canImport(DeviceCheck)
 import DeviceCheck
 #endif
@@ -61,6 +63,9 @@ public struct GuardaDaChaveNoUserDefaults: GuardaDaChave {
 /// Cliente do `fit7-proxy`. Registra a chave do App Attest na primeira vez e assina cada pedido
 /// sobre o corpo exato. Devolve o JSON da resposta como veio; quem decodifica é o `Data`.
 public actor Fit7ProxyClient {
+    /// Uma linha por etapa no console do Xcode (filtro "rede"): caminho, status, tempo e o erro exato.
+    /// Nunca o corpo: nada do texto ou da foto da refeição.
+    private static let log = Log.logger("rede")
     private let base: URL
     private let sessao: URLSession
     private let atestador: any Atestador
@@ -90,7 +95,11 @@ public actor Fit7ProxyClient {
 
     /// Um 401 pode ser a chave que o servidor esqueceu (KV novo): registra de novo e tenta uma vez só.
     private func enviar(_ caminho: String, corpo: Foundation.Data) async throws -> Foundation.Data {
-        guard atestador.suportado else { throw ErroDoProxy.naoSuportado }
+        Self.log.info("Análise: \(caminho, privacy: .public) para \(self.base.host() ?? "?", privacy: .public)")
+        guard atestador.suportado else {
+            Self.log.error("App Attest não suportado neste aparelho")
+            throw ErroDoProxy.naoSuportado
+        }
         do {
             return try await enviarAssinado(caminho, corpo: corpo, chave: chaveRegistrada())
         } catch ErroDoProxy.naoAutorizado {
@@ -105,6 +114,7 @@ public actor Fit7ProxyClient {
             assercao = try await atestador.assinar(chave: chave, clientDataHash: Self.sha256(corpo))
         } catch {
             // Chave apagada do Secure Enclave (app reinstalado, backup restaurado): registra outra.
+            Self.log.error("Assinatura do App Attest falhou: \(String(describing: error), privacy: .public)")
             throw ErroDoProxy.naoAutorizado
         }
         var pedido = URLRequest(url: base.appending(path: caminho))
@@ -120,14 +130,23 @@ public actor Fit7ProxyClient {
 
     private func chaveRegistrada() async throws -> String {
         if let chave = guarda.ler() { return chave }
+        Self.log.info("Sem chave registrada: registrando no App Attest")
 
         var pedidoDoDesafio = URLRequest(url: base.appending(path: "v1/attest/desafio"))
         pedidoDoDesafio.timeoutInterval = 15
         let resposta = try await JSONDecoder().decode([String: String].self, from: executar(pedidoDoDesafio))
         guard let desafio = resposta["desafio"] else { throw ErroDoProxy.servidor(status: 200) }
 
-        let chave = try await atestador.gerarChave()
-        let atestado = try await atestador.atestar(chave: chave, clientDataHash: Self.sha256(Foundation.Data(desafio.utf8)))
+        let chave: String
+        let atestado: Foundation.Data
+        do {
+            chave = try await atestador.gerarChave()
+            // Fala com os servidores da Apple: é a etapa que costuma travar em rede ruim.
+            atestado = try await atestador.atestar(chave: chave, clientDataHash: Self.sha256(Foundation.Data(desafio.utf8)))
+        } catch {
+            Self.log.error("App Attest da Apple falhou: \(String(describing: error), privacy: .public)")
+            throw error
+        }
         var registro = URLRequest(url: base.appending(path: "v1/attest/registrar"))
         registro.httpMethod = "POST"
         registro.timeoutInterval = 15
@@ -148,14 +167,23 @@ public actor Fit7ProxyClient {
     }
 
     private func executar(_ pedido: URLRequest) async throws -> Foundation.Data {
+        let caminho = pedido.url?.path() ?? "?"
+        let inicio = Date()
         let dados: Foundation.Data
         let resposta: URLResponse
         do {
             (dados, resposta) = try await sessao.data(for: pedido)
         } catch {
+            // O código do URLError diz o que houve: -1001 tempo esgotado, -1003 host não encontrado,
+            // -1009 sem internet, -1200 TLS, -1005 conexão perdida.
+            let codigo = (error as? URLError)?.code.rawValue ?? 0
+            let ms = Int(Date().timeIntervalSince(inicio) * 1000)
+            let motivo = error.localizedDescription
+            Self.log.error("\(caminho, privacy: .public) falhou em \(ms) ms: URLError \(codigo) \(motivo, privacy: .public)")
             throw ErroDoProxy.semConexao
         }
         let status = (resposta as? HTTPURLResponse)?.statusCode ?? 0
+        Self.log.info("\(caminho, privacy: .public) → \(status) em \(Int(Date().timeIntervalSince(inicio) * 1000)) ms")
         switch status {
         case 200 ..< 300: return dados
         case 401: throw ErroDoProxy.naoAutorizado
